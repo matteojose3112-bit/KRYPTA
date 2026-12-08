@@ -1,5 +1,3 @@
-from decimal import Decimal
-
 
 def test_dashboard_summary_uses_persisted_workspace_data(client):
     lead_response = client.post("/api/v1/leads", json={
