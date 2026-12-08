@@ -48,7 +48,7 @@ The overview dashboard now reads workspace-scoped KPIs, pipeline stage values, l
 ## Integrations
 
 - **HubSpot:** OAuth connection and one-way import of contacts into Leads and deals into the sales pipeline are implemented. The integration imports up to 1,000 records per object per run, resumes pagination on the next run, tracks remote object IDs to avoid duplicate imports, refreshes access tokens, and records sync runs. It does not yet push KRYPTA edits back to HubSpot.
-- **Gmail:** customer communication and follow-up workflows remain planned; Gmail OAuth and sending are not yet implemented.
+- **Gmail:** workspace-scoped Google OAuth connection, encrypted access/refresh token storage, automatic access-token refresh, connected-account status, and manual plain-text email sending are implemented. OAuth requires a Google Cloud OAuth client, enabled Gmail API, the `gmail.send` scope, and a Fernet encryption key. Automated follow-up sequences, templates, attachments and send scheduling remain planned.
 - **Zapier webhooks:** event-driven connections to external tools.
 - **Google Sheets:** reporting exports and spreadsheet analysis.
 
@@ -144,7 +144,7 @@ All application routes are under `/api/v1`. Authenticated routes require `Author
 | POST | `/automations/runs/{id}/retry` | Requeue a failed execution |
 | GET | `/automations/queue` | Inspect queued and dead-letter jobs (owner/admin) |
 | POST | `/automations/queue/{id}/retry` | Retry a dead-letter job (owner/admin) |
-| GET | `/integrations/hubspot/status` | Read workspace connection status |
+| GET | `/integrations/gmail/status` | Read workspace Gmail connection status |\n| GET | `/integrations/gmail/connect` | Start Google OAuth authorization (owner/admin) |\n| GET | `/integrations/gmail/callback` | Google OAuth redirect callback |\n| POST | `/integrations/gmail/send` | Send a plain-text email from the connected workspace inbox |\n| DELETE | `/integrations/gmail/disconnect` | Remove stored Gmail credentials (owner/admin) |\n| GET | `/integrations/hubspot/status` | Read workspace connection status |
 | GET | `/integrations/hubspot/connect` | Create OAuth authorization URL (owner/admin) |
 | GET | `/integrations/hubspot/callback` | OAuth redirect callback |
 | POST | `/integrations/hubspot/sync` | Import contacts and deals (owner/admin) |
