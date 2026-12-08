@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import secrets
+import re
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -147,7 +148,7 @@ def register(payload: RegisterRequest, response: Response, db: Session = Depends
     if db.scalar(select(User.id).where(User.email == email)):
         raise HTTPException(status_code=409, detail="An account with this email already exists")
     user = User(email=email, full_name=payload.full_name.strip(), password_hash=hash_password(payload.password))
-    workspace_slug = __import__("re").sub(r"[^a-z0-9]+", "-", payload.workspace_name.lower()).strip("-")[:100] or "workspace"
+    workspace_slug = re.sub(r"[^a-z0-9]+", "-", payload.workspace_name.lower()).strip("-")[:100] or "workspace"
     workspace = Workspace(name=payload.workspace_name.strip(), slug=f"{workspace_slug}-{uuid.uuid4().hex[:8]}")
     db.add_all([user, workspace])
     db.flush()
