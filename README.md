@@ -48,7 +48,7 @@ The overview dashboard now reads workspace-scoped KPIs, pipeline stage values, l
 ## Integrations
 
 - **HubSpot:** OAuth connection and one-way import of contacts into Leads and deals into the sales pipeline are implemented. The integration imports up to 1,000 records per object per run, resumes pagination on the next run, tracks remote object IDs to avoid duplicate imports, refreshes access tokens, and records sync runs. It does not yet push KRYPTA edits back to HubSpot.
-- **Gmail:** workspace-scoped Google OAuth connection, encrypted access/refresh token storage, automatic access-token refresh, connected-account status, and manual plain-text email sending are implemented. OAuth requires a Google Cloud OAuth client, enabled Gmail API, the `gmail.send` scope, and a Fernet encryption key. Automated follow-up sequences, templates, attachments and send scheduling remain planned.
+- **Gmail:** workspace-scoped Google OAuth connection, encrypted access/refresh token storage, automatic access-token refresh, connected-account status, and manual plain-text email sending are implemented. OAuth requires a Google Cloud OAuth client, enabled Gmail API, the `openid email` and `gmail.send` scopes, and a Fernet encryption key. Automated follow-up sequences, templates, attachments and send scheduling remain planned.
 - **Zapier webhooks:** event-driven connections to external tools.
 - **Google Sheets:** reporting exports and spreadsheet analysis.
 
