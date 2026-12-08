@@ -33,3 +33,16 @@ def test_hubspot_authorization_url_contains_signed_state(monkeypatch):
     assert url.startswith("https://app.hubspot.com/oauth/authorize?")
     assert "client_id=test-client" in url
     assert "state=" in url
+
+
+def test_hubspot_rejects_invalid_encryption_key(monkeypatch):
+    monkeypatch.setattr(settings, "hubspot_client_id", "client")
+    monkeypatch.setattr(settings, "hubspot_client_secret", "secret")
+    monkeypatch.setattr(settings, "hubspot_redirect_uri", "https://example.test/callback")
+    monkeypatch.setattr(settings, "hubspot_token_encryption_key", "not-a-fernet-key")
+    assert hubspot.configured() is False
+
+
+def test_sync_requires_a_connected_hubspot_account(client):
+    response = client.post("/api/v1/integrations/hubspot/sync")
+    assert response.status_code == 409
