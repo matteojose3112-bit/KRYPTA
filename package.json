@@ -1,0 +1,1 @@
+{"name":"krypta","private":true,"version":"0.1.0","description":"KRYPTA business operations platform","scripts":{"dev":"npm --prefix apps/web run dev","build":"npm --prefix apps/web run build","preview":"npm --prefix apps/web run preview","test:api":"cd apps/api && pytest"}}
