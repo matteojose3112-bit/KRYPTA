@@ -29,7 +29,10 @@ Browser -> React + Vite (apps/web)
 
 ## Domain model
 
-- **User:** globally unique email, Argon2 password hash and active flag.
+- **User:** globally unique email, Argon2 password hash, active flag and email verification state.
+- **Auth session:** workspace-bound refresh session with hashed rotating credential, expiry and revocation timestamp.
+- **Auth token:** hashed, single-use email-verification or password-reset token with expiry.
+- **Auth attempt:** hashed IP/account throttle bucket and attempt timestamp.
 - **Workspace:** isolated business context owned by one or more memberships.
 - **Membership:** user/workspace join with owner, admin, member or viewer role.
 - **Lead:** workspace-scoped prospect with creator and optional assignee.
@@ -44,14 +47,17 @@ Browser -> React + Vite (apps/web)
 ## Authentication and authorization
 
 - Registration creates a user, workspace, owner membership and default pipeline stages.
-- Login issues a signed JWT bearer access token with user and active workspace claims.
-- Workspace switching verifies membership before issuing a new token.
+- Login issues a short-lived signed JWT access token bound to a persistent session and active workspace.
+- Refresh credentials are random, HttpOnly cookies; only their SHA-256 hashes are persisted. Refresh rotates the credential.
+- Every authenticated request checks the backing session for revocation and expiry; logout and password reset invalidate sessions immediately.
+- Workspace switching verifies membership, revokes the prior session and issues a new workspace-bound session.
+- Email verification and password recovery use hashed, expiring, single-use tokens delivered through SMTP. Production requires verified email.
 - Workspace-aware API dependencies validate the requested workspace against the user's membership.
 - Viewer is read-only; member can edit CRM; admin can manage team membership; owner has full workspace control.
 - CRM queries always constrain by the authorized workspace. Foreign-workspace records are not disclosed.
 - Passwords are hashed with Argon2. JWT signing secret is configured via environment and production mode rejects the development default.
 
-The browser currently stores the KRYPTA access token in session storage. HubSpot provider tokens are encrypted at rest with a dedicated Fernet key; access tokens refresh before expiry. KRYPTA session revocation/refresh, email verification, password reset, login rate limiting and broader production hardening remain future work.
+The browser stores only the short-lived KRYPTA access token in session storage; the refresh credential is HttpOnly. Login throttling uses database records so limits apply across API workers. HubSpot provider tokens are encrypted at rest with a dedicated Fernet key and refresh before expiry. Production settings enforce strong JWT configuration, HTTPS origins, SMTP delivery and mandatory email verification.
 
 ## Boundaries
 
@@ -79,6 +85,11 @@ The browser currently stores the KRYPTA access token in session storage. HubSpot
 - Keep OAuth tokens and API keys server-side.
 - Load secrets from environment variables or a managed secret store.
 - Apply workspace authorization on every data access path.
+- Keep access tokens short-lived and bind them to server-side revocable sessions.
+- Rotate refresh credentials and store only token hashes.
+- Use single-use, expiring password reset and email verification tokens.
+- Rate-limit login attempts using shared persistence, not process-local memory.
+- Require HTTPS, Secure/HttpOnly refresh cookies and configured email delivery in production.
 - Verify inbound webhook signatures where supported.
 - Use least-privilege provider scopes.
 - Redact credentials and personal data from logs.
