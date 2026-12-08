@@ -133,23 +133,26 @@ def _hubspot_get(path: str, token: str, params: dict | None = None) -> dict:
     return response.json()
 
 
-def _pages(path: str, token: str, properties: str, max_pages: int = 10) -> list[dict]:
-    results, after = [], None
+def _pages(path: str, token: str, properties: str, after: str | None = None,
+           max_pages: int = 10) -> tuple[list[dict], str | None]:
+    results, cursor = [], after
     for _ in range(max_pages):
         params = {"limit": 100, "properties": properties}
-        if after:
-            params["after"] = after
+        if cursor:
+            params["after"] = cursor
         payload = _hubspot_get(path, token, params)
         results.extend(payload.get("results", []))
-        after = payload.get("paging", {}).get("next", {}).get("after")
-        if not after:
+        cursor = payload.get("paging", {}).get("next", {}).get("after")
+        if not cursor:
             break
-    return results
+    return results, cursor
 
 
-def _upsert_contacts(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, token: str) -> tuple[int, int]:
+def _upsert_contacts(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, token: str,
+                     after: str | None) -> tuple[int, int, str | None]:
     from app.models.lead import Lead
-    records = _pages("/crm/v3/objects/contacts", token, "firstname,lastname,email,company,hs_lead_status,createdate,hs_lastmodifieddate")
+    records, next_after = _pages("/crm/v3/objects/contacts", token,
+        "firstname,lastname,email,company,hs_lead_status,createdate,hs_lastmodifieddate", after=after)
     imported, skipped = 0, 0
     for record in records:
         props = record.get("properties") or {}
@@ -185,12 +188,14 @@ def _upsert_contacts(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, 
         mapping.remote_updated_at = props.get("hs_lastmodifieddate")
         mapping.synced_at = datetime.now(timezone.utc)
         imported += 1
-    return imported, skipped
+    return imported, skipped, next_after
 
 
-def _upsert_deals(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, token: str) -> tuple[int, int]:
+def _upsert_deals(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, token: str,
+                  after: str | None) -> tuple[int, int, str | None]:
     from app.models.pipeline_stage import PipelineStage
-    records = _pages("/crm/v3/objects/deals", token, "dealname,amount,dealstage,closedate,deal_currency_code,hs_lastmodifieddate")
+    records, next_after = _pages("/crm/v3/objects/deals", token,
+        "dealname,amount,dealstage,closedate,deal_currency_code,hs_lastmodifieddate", after=after)
     pipeline = _hubspot_get("/crm/v3/pipelines/deals", token)
     remote_stages = {}
     for pipe in pipeline.get("results", []):
@@ -268,14 +273,16 @@ def _upsert_deals(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, tok
         mapping.remote_updated_at = props.get("hs_lastmodifieddate")
         mapping.synced_at = datetime.now(timezone.utc)
         imported += 1
-    return imported, skipped
+    return imported, skipped, next_after
 
 
 def sync_workspace(db: Session, connection: HubSpotConnection, workspace_id: uuid.UUID,
                    actor_id: uuid.UUID) -> dict:
     token = get_access_token(db, connection)
-    contacts_imported, contacts_skipped = _upsert_contacts(db, workspace_id, actor_id, token)
-    deals_imported, deals_skipped = _upsert_deals(db, workspace_id, actor_id, token)
+    contacts_imported, contacts_skipped, connection.contacts_after = _upsert_contacts(
+        db, workspace_id, actor_id, token, connection.contacts_after)
+    deals_imported, deals_skipped, connection.deals_after = _upsert_deals(
+        db, workspace_id, actor_id, token, connection.deals_after)
     connection.last_sync_at = datetime.now(timezone.utc)
     connection.status = "connected"
     db.commit()
