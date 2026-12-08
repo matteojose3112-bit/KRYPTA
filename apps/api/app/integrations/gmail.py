@@ -82,9 +82,9 @@ def _token_request(data: dict) -> dict:
     return response.json()
 
 
-def _gmail_get(path: str, token: str) -> dict:
+def _google_userinfo(token: str) -> dict:
     try:
-        response = httpx.get(f"{GMAIL_API}{path}", headers={"Authorization": f"Bearer {token}"}, timeout=20)
+        response = httpx.get("https://openidconnect.googleapis.com/v1/userinfo", headers={"Authorization": f"Bearer {token}"}, timeout=20)
     except httpx.RequestError as exc:
         raise GmailError("Could not reach Gmail. Retry after checking network connectivity.") from exc
     if response.is_error:
@@ -100,7 +100,7 @@ def save_oauth_tokens(db: Session, workspace_id: uuid.UUID, user_id: uuid.UUID, 
     })
     if not tokens.get("access_token") or not tokens.get("refresh_token"):
         raise GmailError("Google did not return an offline refresh token. Revoke KRYPTA access in Google Account settings and reconnect.")
-    profile = _gmail_get("/users/me/profile", tokens["access_token"])
+    profile = _google_userinfo(tokens["access_token"])
     email_address = (profile.get("emailAddress") or "").strip().lower()
     if not email_address:
         raise GmailError("Google did not return the connected Gmail address.")
