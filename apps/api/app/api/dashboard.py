@@ -143,7 +143,15 @@ def dashboard_analytics(
     """
     today = datetime.now(timezone.utc).date()
     days = ANALYTICS_PERIODS[period]
-    since_date = today - timedelta(days=days - 1)
+    if period == "12m":
+        month = today.month - 11
+        year = today.year
+        while month <= 0:
+            month += 12
+            year -= 1
+        since_date = today.replace(year=year, month=month, day=1)
+    else:
+        since_date = today - timedelta(days=days - 1)
     since = datetime.combine(since_date, datetime.min.time(), tzinfo=timezone.utc)
 
     leads = list(db.scalars(select(Lead).where(
