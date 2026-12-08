@@ -127,3 +127,11 @@ def test_analytics_is_workspace_scoped_and_validates_period(client):
 
     invalid = client.get("/api/v1/dashboard/analytics?period=all")
     assert invalid.status_code == 422
+
+
+def test_analytics_twelve_month_window_has_twelve_calendar_buckets(client):
+    response = client.get("/api/v1/dashboard/analytics?period=12m")
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert len(data["trend"]) == 12
+    assert data["trend"][-1]["bucket"][:7] == data["generated_at"][:7]
