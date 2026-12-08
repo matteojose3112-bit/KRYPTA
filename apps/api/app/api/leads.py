@@ -9,6 +9,7 @@ from app.models.lead import Lead
 from app.models.membership import Membership
 from app.models.user import User
 from app.schemas.lead import LeadCreate, LeadRead, LeadStatus, LeadUpdate
+from app.services.automation_engine import dispatch_event
 
 router = APIRouter(prefix="/leads", tags=["leads"])
 
@@ -23,6 +24,12 @@ def _activity(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, lead: L
               action: str, summary: str, details: dict | None = None) -> None:
     db.add(Activity(workspace_id=workspace_id, actor_user_id=actor_id, entity_type="lead",
                     entity_id=lead.id, action=action, summary=summary, details=details))
+
+
+def _lead_event_data(lead: Lead) -> dict:
+    return {"id": lead.id, "first_name": lead.first_name, "last_name": lead.last_name, "email": lead.email,
+            "company": lead.company, "source": lead.source, "status": lead.status,
+            "assigned_to_user_id": lead.assigned_to_user_id}
 
 
 @router.get("", response_model=list[LeadRead])
@@ -54,6 +61,7 @@ def create_lead(payload: LeadCreate, user: User = Depends(get_current_user),
     db.add(lead)
     db.flush()
     _activity(db, membership.workspace_id, user.id, lead, "created", f"Created lead {lead.first_name} {lead.last_name}")
+    dispatch_event(db, membership.workspace_id, "lead.created", "lead", _lead_event_data(lead))
     db.commit()
     db.refresh(lead)
     return lead
@@ -78,11 +86,16 @@ def update_lead(lead_id: uuid.UUID, payload: LeadUpdate, user: User = Depends(ge
     changes = payload.model_dump(exclude_unset=True)
     if "assigned_to_user_id" in changes:
         _ensure_workspace_member(db, membership.workspace_id, changes["assigned_to_user_id"])
+    previous_status = lead.status
     before = {key: str(getattr(lead, key)) if getattr(lead, key) is not None else None for key in changes}
     for field, value in changes.items():
         setattr(lead, field, value)
     _activity(db, membership.workspace_id, user.id, lead, "updated",
               f"Updated lead {lead.first_name} {lead.last_name}", {"before": before, "changed": list(changes)})
+    if "status" in changes and previous_status != lead.status:
+        event_data = _lead_event_data(lead)
+        event_data["previous_status"] = previous_status
+        dispatch_event(db, membership.workspace_id, "lead.status_changed", "lead", event_data)
     db.commit()
     db.refresh(lead)
     return lead
