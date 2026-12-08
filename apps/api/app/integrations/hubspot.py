@@ -21,8 +21,14 @@ class HubSpotError(Exception):
 
 
 def configured() -> bool:
-    return bool(settings.hubspot_client_id and settings.hubspot_client_secret
-                and settings.hubspot_redirect_uri and settings.hubspot_token_encryption_key)
+    if not (settings.hubspot_client_id and settings.hubspot_client_secret
+            and settings.hubspot_redirect_uri and settings.hubspot_token_encryption_key):
+        return False
+    try:
+        _fernet()
+        return True
+    except HubSpotError:
+        return False
 
 
 def _fernet() -> Fernet:
