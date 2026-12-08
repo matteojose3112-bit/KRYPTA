@@ -378,6 +378,80 @@ function HubSpotPage({ workspaceId, role }) {
   </section>;
 }
 
+
+function AutomationsPage({ workspaceId, role }) {
+  const [items,setItems]=useState([]);
+  const [runs,setRuns]=useState([]);
+  const [loading,setLoading]=useState(true);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [showForm,setShowForm]=useState(false);
+  const [form,setForm]=useState({name:"",description:"",trigger_event:"lead.created",condition_field:"",condition_value:"",action_type:"create_activity",summary:"A new lead was added to KRYPTA.",status:"qualified"});
+  const canManage=["owner","admin","member"].includes(role);
+  async function load(){
+    setLoading(true);setError("");
+    try{
+      const [a,r]=await Promise.all([apiFetch("/api/v1/automations"),apiFetch("/api/v1/automations/runs?limit=50")]);
+      if(!a.ok)await responseError(a,"Unable to load automations.");
+      setItems(await a.json());if(r.ok)setRuns(await r.json());
+    }catch(err){setError(err.message);}finally{setLoading(false);}
+  }
+  useEffect(()=>{load();},[workspaceId]);
+  async function create(event){
+    event.preventDefault();setBusy(true);setError("");
+    try{
+      const conditions=form.condition_field?[{field:form.condition_field,operator:"eq",value:form.condition_value}]:[];
+      const config=form.action_type==="create_activity"?{summary:form.summary}:{status:form.status};
+      const response=await apiFetch("/api/v1/automations",{method:"POST",body:JSON.stringify({
+        name:form.name,description:form.description||null,trigger_event:form.trigger_event,conditions,
+        actions:[{type:form.action_type,config}],is_active:true
+      })});
+      if(!response.ok)await responseError(response,"Unable to create automation.");
+      setShowForm(false);setForm({...form,name:"",description:""});await load();
+    }catch(err){setError(err.message);}finally{setBusy(false);}
+  }
+  async function toggle(item){
+    const response=await apiFetch("/api/v1/automations/"+item.id,{method:"PATCH",body:JSON.stringify({is_active:!item.is_active})});
+    if(!response.ok){setError("Unable to update automation.");return;}await load();
+  }
+  async function remove(item){
+    if(!window.confirm("Delete automation “"+item.name+"”?"))return;
+    const response=await apiFetch("/api/v1/automations/"+item.id,{method:"DELETE"});
+    if(!response.ok){setError("Unable to delete automation.");return;}await load();
+  }
+  async function retry(run){
+    setBusy(true);setError("");
+    try{const response=await apiFetch("/api/v1/automations/runs/"+run.id+"/retry",{method:"POST"});if(!response.ok)await responseError(response,"Retry failed.");await load();}
+    catch(err){setError(err.message);}finally{setBusy(false);}
+  }
+  const eventLabel={"lead.created":"When a lead is created","lead.status_changed":"When a lead status changes","deal.created":"When a deal is created","deal.stage_changed":"When a deal changes stage"};
+  return <section className="automation-page">
+    <div className="leads-heading"><div><p className="eyebrow">WORKFLOW AUTOMATION</p><h1>Automations</h1><p className="muted">Turn repeatable business events into reliable actions.</p></div><button className="primary" onClick={()=>setShowForm(!showForm)}>＋ New automation</button></div>
+    {error&&<div className="leads-error">{error}</div>}
+    {showForm&&<form className="panel lead-form automation-form" onSubmit={create}>
+      <div className="panel-head"><h2>Build a workflow</h2><button type="button" className="filter" onClick={()=>setShowForm(false)}>Close ×</button></div>
+      <div className="lead-form-grid">
+        <label>Automation name<input required minLength="2" maxLength="120" value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="Qualify inbound leads"/></label>
+        <label>Trigger<select value={form.trigger_event} onChange={e=>setForm({...form,trigger_event:e.target.value})}>{Object.entries(eventLabel).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+        <label>Description<input maxLength="500" value={form.description} onChange={e=>setForm({...form,description:e.target.value})} placeholder="Optional purpose"/></label>
+        <label>Condition field (optional)<select value={form.condition_field} onChange={e=>setForm({...form,condition_field:e.target.value,condition_value:""})}><option value="">Run for every matching event</option><option value="status">Lead status</option><option value="source">Lead source</option><option value="company">Company</option><option value="currency">Deal currency</option></select></label>
+        {form.condition_field&&<label>Must equal<input required value={form.condition_value} onChange={e=>setForm({...form,condition_value:e.target.value})} placeholder="e.g. new"/></label>}
+        <label>Action<select value={form.action_type} onChange={e=>setForm({...form,action_type:e.target.value})}><option value="create_activity">Create activity log</option><option value="update_lead_status">Update lead status</option></select></label>
+        {form.action_type==="create_activity"?<label className="lead-notes">Activity summary<input required maxLength="240" value={form.summary} onChange={e=>setForm({...form,summary:e.target.value})}/></label>:<label>Set lead status<select value={form.status} onChange={e=>setForm({...form,status:e.target.value})}><option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option><option value="disqualified">Disqualified</option></select></label>}
+      </div>
+      <p className="demo-note">Actions run when matching CRM events are saved. Lead status updates and activity logging are supported; custom code is never executed.</p>
+      <div className="form-actions"><button type="button" className="filter" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary" disabled={busy}>{busy?"Saving…":"Create automation"}</button></div>
+    </form>}
+    <div className="automation-stats"><div className="panel"><small>WORKFLOWS</small><strong>{items.length}</strong></div><div className="panel"><small>ACTIVE</small><strong>{items.filter(x=>x.is_active).length}</strong></div><div className="panel"><small>RECENT RUNS</small><strong>{runs.length}</strong></div></div>
+    <article className="panel automation-list"><div className="panel-head"><div><p className="eyebrow">WORKSPACE WORKFLOWS</p><h2>Automation rules</h2></div><button className="filter" onClick={load}>Refresh</button></div>
+      {loading?<div className="leads-state">Loading automations…</div>:items.length===0?<div className="leads-state"><b>No automations yet</b><span>Create your first rule to automate a repeatable CRM task.</span></div>:items.map(item=><div className="automation-rule" key={item.id}><div className="automation-rule-icon">ϟ</div><div className="automation-rule-main"><strong>{item.name}</strong><small>{eventLabel[item.trigger_event]||item.trigger_event} · {(item.actions||[]).map(a=>a.type.replaceAll("_"," ")).join(", ")}</small></div><span className={"connection-pill "+(item.is_active?"connected":"")}>{item.is_active?"Active":"Paused"}</span><button className="filter" onClick={()=>toggle(item)}>{item.is_active?"Pause":"Activate"}</button><button className="filter" onClick={()=>remove(item)}>Delete</button></div>)}
+    </article>
+    <article className="panel automation-list"><div className="panel-head"><div><p className="eyebrow">EXECUTION HISTORY</p><h2>Recent runs</h2></div><button className="filter" onClick={load}>Refresh</button></div>
+      {runs.length===0?<p className="muted">No automation executions yet. Create a lead or deal that matches an active trigger.</p>:runs.map(run=><div className="automation-run" key={run.id}><div><strong>{run.trigger_event}</strong><small>{new Date(run.created_at).toLocaleString()} · Attempt {run.attempts}</small>{run.error_message&&<small className="sync-error">{run.error_message}</small>}</div><span className={"sync-status "+run.status}>{run.status}</span>{run.status==="failed"&&<button className="filter" disabled={busy} onClick={()=>retry(run)}>Retry</button>}</div>)}
+    </article>
+  </section>;
+}
+
 export default function App() {
   const authAction = new URLSearchParams(window.location.search).get("auth");
   const [token,setToken]=useState(()=>authAction ? "" : sessionStorage.getItem("krypta_token")||"");
@@ -441,7 +515,7 @@ export default function App() {
     <main className="main">
       <header className="topbar"><div className="crumb">Workspace <span>/</span> <b>{active}</b></div><div className="top-actions"><select className="workspace-switch" aria-label="Switch workspace" value={workspaceId} onChange={e=>changeWorkspace(e.target.value)}>{workspaces.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select><span className={"api-status "+api}><i/>{api==="connected"?"API connected":api==="checking"?"Checking API":"API offline"}</span><button className="filter" onClick={logout}>Sign out</button></div></header>
       <div className="page">
-        {active==="Leads"?<LeadsPage workspaceId={workspaceId}/>:active==="Sales pipeline"?<PipelinePage workspaceId={workspaceId}/>:active==="Team & access"?<TeamPage workspace={workspace} onWorkspaceCreated={createWorkspace} user={user}/>:active==="Integrations"?<HubSpotPage workspaceId={workspaceId} role={workspace?.role}/>:active==="Account security"?<SecurityPage onLogout={logout}/>:<DashboardPage workspaceId={workspaceId} onNavigate={setActive}/> }
+        {active==="Leads"?<LeadsPage workspaceId={workspaceId}/>:active==="Sales pipeline"?<PipelinePage workspaceId={workspaceId}/>:active==="Team & access"?<TeamPage workspace={workspace} onWorkspaceCreated={createWorkspace} user={user}/>:active==="Integrations"?<HubSpotPage workspaceId={workspaceId} role={workspace?.role}/>:active==="Account security"?<SecurityPage onLogout={logout}/>:active==="Automations"?<AutomationsPage workspaceId={workspaceId} role={workspace?.role}/>:<DashboardPage workspaceId={workspaceId} onNavigate={setActive}/> }
       </div>
     </main>
   </div>;
