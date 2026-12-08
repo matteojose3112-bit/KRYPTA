@@ -4,7 +4,7 @@
 
 KRYPTA is an integrated business operations and revenue automation platform. It brings customer relationships, sales execution, communication workflows, and business intelligence into one workspace.
 
-> **Status:** Active development. Account authentication, multi-workspace membership, workspace-scoped leads, lead activity history, and a sales pipeline are implemented. External provider integrations and production hardening remain in progress.
+> **Status:** Active development. Account authentication, multi-workspace membership, workspace-scoped leads, lead activity history, a sales pipeline, and a HubSpot OAuth/import integration are implemented. A live HubSpot connection still requires your HubSpot app credentials.
 
 ## Current functionality
 
@@ -18,6 +18,7 @@ KRYPTA is an integrated business operations and revenue automation platform. It 
 - Lead audit history and workspace activity feed API.
 - Workspace-specific sales stages and deal CRUD.
 - Sales pipeline UI with stage movement, lead linking, deal owner, amount and expected close date.
+- HubSpot OAuth authorization, encrypted access/refresh token storage, automatic token refresh, contact/deal import, idempotent remote-ID mapping and sync history.
 - Alembic migrations for leads, users, workspaces, memberships, stages, deals and activity.
 - Pytest API tests and GitHub Actions CI for migrations, tests and production web build.
 
@@ -36,10 +37,10 @@ The dashboard overview still contains explicitly labelled illustrative metrics. 
 | Marketing analytics | Track campaign outcomes | Channels, spend, leads and attribution |
 | Management reports | Deliver operational visibility | Scheduled summaries, exports and KPI snapshots |
 
-## Planned integrations
+## Integrations
 
-- **HubSpot:** contacts, companies, deals and CRM activity.
-- **Gmail:** customer communication and follow-up workflows.
+- **HubSpot:** OAuth connection and one-way import of contacts into Leads and deals into the sales pipeline are implemented. The integration imports up to 1,000 records per object per run, tracks remote object IDs to avoid duplicate imports, refreshes access tokens, and records sync runs. It does not yet push KRYPTA edits back to HubSpot.
+- **Gmail:** customer communication and follow-up workflows remain planned.
 - **Zapier webhooks:** event-driven connections to external tools.
 - **Google Sheets:** reporting exports and spreadsheet analysis.
 
@@ -87,6 +88,16 @@ npm run dev
 The Vite app runs at http://localhost:5173 and proxies `/api` to the local API. Register the first account from the app to create an owner account and its initial workspace.
 
 4. Run backend tests from `apps/api` with `pytest`.
+
+### Connect HubSpot
+
+1. Create a HubSpot developer app and enable OAuth with contact read/write and deal read/write scopes.
+2. Add the exact callback URL `http://localhost:8000/api/v1/integrations/hubspot/callback` to the app's allowed redirect URLs. For deployed environments, use the public API URL instead.
+3. Generate a Fernet key with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
+4. Set `HUBSPOT_CLIENT_ID`, `HUBSPOT_CLIENT_SECRET`, `HUBSPOT_REDIRECT_URI`, `HUBSPOT_SCOPES`, and `HUBSPOT_TOKEN_ENCRYPTION_KEY` in the API environment. Keep the encryption key backed up and private; losing it makes stored HubSpot tokens unreadable.
+5. Restart the API, sign in as a workspace owner/admin, open Integrations, connect HubSpot, then run a sync.
+
+HubSpot uses its date-versioned OAuth token endpoint. Provider tokens stay on the API and are never returned to the browser.
 
 ## API overview
 
