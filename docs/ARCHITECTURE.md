@@ -16,12 +16,12 @@ Browser -> React + Vite (apps/web)
              +-- Dashboard: workspace-scoped KPI aggregation and date windows
              +-- Integration adapters
              |     +-- HubSpot OAuth, token refresh and CRM import
-             |     +-- Gmail / Zapier / Sheets (planned)
+             |     +-- Gmail OAuth, encrypted tokens and controlled email sending\n             |     +-- Zapier / Sheets (planned)
              +-- Automation services (planned)
              |
              v
           PostgreSQL
-             +-- Gmail API (planned)
+             +-- Gmail API (send-only scope)
              +-- HubSpot API (planned)
              +-- Zapier webhooks (planned)
              +-- Google Sheets API (planned)
@@ -41,7 +41,7 @@ Browser -> React + Vite (apps/web)
 - **Activity:** append-only workspace-scoped event for lead and deal changes.
 - **Dashboard summary:** derived workspace-scoped metrics; pipeline amounts are grouped by currency and never summed across currencies.
 - **HubSpot connection:** one encrypted OAuth installation per workspace.
-- **HubSpot object map:** unique workspace/object/remote-ID mapping for idempotent imports.
+- **HubSpot object map:** unique workspace/object/remote-ID mapping for idempotent imports.\n- **Gmail connection:** one encrypted Google OAuth account per workspace, with a send-only Gmail scope and refresh-token lifecycle.
 - **Integration sync run:** status, counts and errors for each import execution.
 
 ## Authentication and authorization
