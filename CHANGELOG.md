@@ -5,7 +5,7 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 ## [Unreleased]
 
 ### Added
-- Workspace-scoped automation rules with lead/deal event triggers, conditions, and allowlisted activity/status/assignment actions.
+- Durable workspace-scoped background job queue with unique idempotency keys, worker leases and crash recovery.\n- Dedicated Python worker process for queued CRM automation execution.\n- Bounded five-attempt retry policy with exponential backoff and dead-letter state.\n- Owner/admin queue inspection and dead-letter retry API.\n- Tests for asynchronous automation dispatch and persisted queue metadata.\n- Workspace-scoped automation rules with lead/deal event triggers, conditions, and allowlisted activity/status/assignment actions.
 - Persisted automation execution history with success/skipped/failed states, error details, attempt counts and manual retry.
 - Automations workspace interface for creating, pausing, activating, deleting and monitoring workflows.
 - Event dispatch integrated into lead creation/status updates and deal creation/stage changes.
