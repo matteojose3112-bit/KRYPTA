@@ -5,6 +5,12 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 ## [Unreleased]
 
 ### Added
+- HubSpot OAuth connection flow using HubSpot's date-versioned OAuth token endpoint.
+- Fernet encryption for HubSpot access and refresh tokens at rest.
+- Automatic HubSpot access-token refresh and connection status endpoint.
+- Workspace-scoped HubSpot contact and deal import with idempotent remote object mapping.
+- HubSpot sync-run history and integration management screen.
+- Tests for HubSpot configuration, authorization URL generation and token encryption.
 - Account registration and login with Argon2 password hashing.
 - Signed JWT bearer authentication and authenticated current-user endpoint.
 - Multi-workspace creation, membership listing, workspace switching and role management.
@@ -19,7 +25,7 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 - API tests for auth, roles, workspace isolation, lead history and deal lifecycle.
 
 ### Changed
-- API version updated to 0.3.0.
+- API version updated to 0.4.0.
 - Dashboard now bootstraps an authenticated workspace and supports workspace switching.
 - README, architecture and roadmap updated for the first secure CRM/revenue workflow.
 
@@ -27,4 +33,5 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 - Bearer tokens are held in browser session storage and expire after the configured access-token lifetime.
 - Token revocation/refresh, email verification, password reset and login rate limiting are not implemented yet.
 - Team members must already have a KRYPTA account before being added to a workspace.
-- External provider integrations remain planned.
+- HubSpot OAuth connection, encrypted token storage, automatic refresh and one-way contacts/deals import are implemented. Live authorization requires app credentials.
+- Gmail, Zapier and Google Sheets integrations remain planned.
