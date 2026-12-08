@@ -7,6 +7,9 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/api/v1"
     cors_origins: str = "http://localhost:5173"
     database_url: str = "sqlite:///./krypta.db"
+    jwt_secret: str = "development-only-change-this-secret-before-deploying"
+    jwt_algorithm: str = "HS256"
+    access_token_minutes: int = 720
 
     model_config = SettingsConfigDict(env_file="../../.env", env_file_encoding="utf-8", extra="ignore")
 
