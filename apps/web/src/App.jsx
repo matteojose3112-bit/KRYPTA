@@ -376,7 +376,66 @@ function HubSpotPage({ workspaceId, role }) {
     <article className="panel sync-history"><div className="panel-head"><div><p className="eyebrow">SYNC HISTORY</p><h2>Recent synchronization runs</h2></div><button className="filter" onClick={load}>Refresh</button></div>
       {runs.length===0?<p className="muted">No synchronization runs yet.</p>:<div className="sync-runs">{runs.map(run=><div className="sync-run" key={run.id}><div><strong>{run.object_type}</strong><small>{new Date(run.started_at).toLocaleString()}</small></div><span className={`sync-status ${run.status}`}>{run.status}</span><b>{run.imported_count} imported</b><small>{run.skipped_count} skipped</small>{run.error_message&&<small className="sync-error">{run.error_message}</small>}</div>)}</div>}
     </article>
+    <GmailCard workspaceId={workspaceId} role={role}/>
   </section>;
+}
+
+
+function GmailCard({ workspaceId, role }) {
+  const [info,setInfo]=useState(null);
+  const [busy,setBusy]=useState(false);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState("");
+  const [message,setMessage]=useState("");
+  const [form,setForm]=useState({to:"",subject:"",body:""});
+  const canManage=role==="owner"||role==="admin";
+  async function load(){
+    setLoading(true);setError("");
+    try{const response=await apiFetch("/api/v1/integrations/gmail/status");if(!response.ok)await responseError(response,"Unable to load Gmail status.");setInfo(await response.json());}
+    catch(err){setError(err.message);}finally{setLoading(false);}
+  }
+  useEffect(()=>{
+    load();
+    const params=new URLSearchParams(window.location.search);
+    if(params.get("integration")==="gmail"){
+      setMessage(params.get("status")==="connected"?"Gmail connected successfully.":params.get("status")==="denied"?"Google authorization was cancelled.":"Gmail could not complete authorization. Check Google app settings and try again.");
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  },[workspaceId]);
+  async function connect(){
+    setBusy(true);setError("");
+    try{const response=await apiFetch("/api/v1/integrations/gmail/connect");if(!response.ok)await responseError(response,"Unable to start Google authorization.");const data=await response.json();window.location.assign(data.authorization_url);}
+    catch(err){setError(err.message);setBusy(false);}
+  }
+  async function send(event){
+    event.preventDefault();setBusy(true);setError("");setMessage("");
+    try{const response=await apiFetch("/api/v1/integrations/gmail/send",{method:"POST",body:JSON.stringify(form)});if(!response.ok)await responseError(response,"Unable to send email.");const data=await response.json();setMessage("Email sent from "+data.from+".");setForm({to:"",subject:"",body:""});}
+    catch(err){setError(err.message);}finally{setBusy(false);}
+  }
+  async function disconnect(){
+    if(!window.confirm("Disconnect Gmail from this workspace?"))return;
+    setBusy(true);setError("");
+    try{const response=await apiFetch("/api/v1/integrations/gmail/disconnect",{method:"DELETE"});if(!response.ok)await responseError(response,"Unable to disconnect Gmail.");setMessage("Gmail disconnected. Existing messages remain in your Gmail account.");await load();}
+    catch(err){setError(err.message);}finally{setBusy(false);}
+  }
+  return <article className="panel integration-detail">
+    <div className="integration-brand"><b className="gmail">✉</b><div><h2>Gmail</h2><p className="muted">Send customer follow-ups from your workspace</p></div><span className={info?.connected?"connection-pill connected":"connection-pill"}>{loading?"Checking…":info?.connected?"Connected":"Not connected"}</span></div>
+    <p className="integration-description">Connect a Google account with the Gmail send permission. OAuth refresh tokens are encrypted at rest and refreshed by the API; they are never sent to the browser.</p>
+    {info?.connected&&<div className="integration-meta"><div><small>CONNECTED ACCOUNT</small><strong>{info.email_address}</strong></div><div><small>PERMISSIONS</small><strong>Send email only</strong></div></div>}
+    {!info?.configured&&<div className="setup-hint"><b>Setup required</b><span>Add GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REDIRECT_URI and GMAIL_TOKEN_ENCRYPTION_KEY to the API environment, then register the exact redirect URL in your Google Cloud OAuth client.</span></div>}
+    {error&&<div className="leads-error">{error}</div>}{message&&<p className="success-note" role="status">{message}</p>}
+    <div className="integration-actions">{info?.connected?<button className="filter" onClick={disconnect} disabled={busy||!canManage}>Disconnect Gmail</button>:<button className="primary" onClick={connect} disabled={busy||loading||!info?.configured||!canManage}>{busy?"Starting…":"Connect Gmail →"}</button>}</div>
+    {info?.connected&&<form className="lead-form gmail-compose" onSubmit={send}>
+      <div className="panel-head"><div><p className="eyebrow">QUICK FOLLOW-UP</p><h2>Compose email</h2></div></div>
+      <div className="lead-form-grid">
+        <label>To<input required type="email" maxLength="320" value={form.to} onChange={e=>setForm({...form,to:e.target.value})} placeholder="customer@example.com"/></label>
+        <label>Subject<input required maxLength="250" value={form.subject} onChange={e=>setForm({...form,subject:e.target.value})} placeholder="Following up on our conversation"/></label>
+        <label className="lead-notes">Message<textarea required maxLength="20000" rows="5" value={form.body} onChange={e=>setForm({...form,body:e.target.value})} placeholder="Write a concise follow-up…"/></label>
+      </div>
+      <div className="form-actions"><button className="primary" disabled={busy||!form.to||!form.subject||!form.body}>{busy?"Sending…":"Send email"}</button></div>
+    </form>}
+    {!canManage&&<p className="muted">Only workspace owners and admins can connect or disconnect Gmail. Workspace members can send messages.</p>}
+  </article>;
 }
 
 
