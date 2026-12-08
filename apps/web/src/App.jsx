@@ -8,6 +8,84 @@ const groups = [
 const metrics = [["Pipeline value","$284,500","+12.8%","↗"],["Open opportunities","48","+6.2%","◈"],["New leads","126","+18.4%","⌁"],["Win rate","32.6%","+4.1%","◎"]];
 const activity = [["JM","Jordan Mitchell","moved a deal to Proposal","12 min ago","violet"],["AS","Avery Stone","added a new lead","38 min ago","blue"],["RK","Riley Kim","sent a follow-up email","1 hr ago","amber"],["TC","Taylor Chen","closed a support request","2 hrs ago","green"]];
 
+
+function LeadsPage() {
+  const [leads, setLeads] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("all");
+  const [showForm, setShowForm] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [form, setForm] = useState({ first_name: "", last_name: "", email: "", company: "", source: "Website", notes: "" });
+
+  async function loadLeads() {
+    setLoading(true); setError("");
+    try {
+      const params = new URLSearchParams();
+      if (search.trim()) params.set("search", search.trim());
+      if (status !== "all") params.set("status", status);
+      const response = await fetch(`/api/v1/leads?${params.toString()}`);
+      if (!response.ok) throw new Error("Could not load leads. Check that the API is running and the database is migrated.");
+      setLeads(await response.json());
+    } catch (err) { setError(err.message || "Unable to load leads."); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { loadLeads(); }, [search, status]);
+
+  async function createLead(event) {
+    event.preventDefault(); setSaving(true); setFormError("");
+    try {
+      const response = await fetch("/api/v1/leads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.detail?.[0]?.msg || body.detail || "Unable to create lead.");
+      setForm({ first_name: "", last_name: "", email: "", company: "", source: "Website", notes: "" });
+      setShowForm(false); await loadLeads();
+    } catch (err) { setFormError(String(err.message || "Unable to create lead.")); }
+    finally { setSaving(false); }
+  }
+  async function updateStatus(lead, nextStatus) {
+    try {
+      const response = await fetch(`/api/v1/leads/${lead.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: nextStatus }) });
+      if (!response.ok) throw new Error("Could not update this lead.");
+      await loadLeads();
+    } catch (err) { setError(err.message); }
+  }
+  async function removeLead(lead) {
+    if (!window.confirm(`Delete ${lead.first_name} ${lead.last_name}?`)) return;
+    try {
+      const response = await fetch(`/api/v1/leads/${lead.id}`, { method: "DELETE" });
+      if (!response.ok) throw new Error("Could not delete this lead.");
+      await loadLeads();
+    } catch (err) { setError(err.message); }
+  }
+
+  return <section className="leads-page">
+    <div className="leads-heading"><div><p className="eyebrow">CUSTOMER RELATIONSHIP MANAGEMENT</p><h1>Leads</h1><p className="muted">Capture prospects, keep records current, and move opportunities forward.</p></div><button className="primary" onClick={() => { setShowForm(!showForm); setFormError(""); }}>＋ Add lead</button></div>
+    {showForm && <form className="lead-form panel" onSubmit={createLead}>
+      <div className="panel-head"><div><p className="eyebrow">NEW RECORD</p><h2>Create a lead</h2></div><button type="button" className="filter" onClick={() => setShowForm(false)}>Close ×</button></div>
+      <div className="lead-form-grid">
+        <label>First name<input required maxLength="80" value={form.first_name} onChange={e=>setForm({...form,first_name:e.target.value})} placeholder="Jordan"/></label>
+        <label>Last name<input required maxLength="80" value={form.last_name} onChange={e=>setForm({...form,last_name:e.target.value})} placeholder="Mitchell"/></label>
+        <label>Email<input required type="email" maxLength="254" value={form.email} onChange={e=>setForm({...form,email:e.target.value})} placeholder="jordan@company.com"/></label>
+        <label>Company<input maxLength="160" value={form.company} onChange={e=>setForm({...form,company:e.target.value})} placeholder="Company name"/></label>
+        <label>Lead source<select value={form.source} onChange={e=>setForm({...form,source:e.target.value})}><option>Website</option><option>Referral</option><option>LinkedIn</option><option>Campaign</option><option>Other</option></select></label>
+        <label className="lead-notes">Notes<textarea maxLength="5000" value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})} placeholder="Context, needs, or next steps..."/></label>
+      </div>
+      {formError && <p className="form-error">{formError}</p>}
+      <div className="form-actions"><button type="button" className="filter" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary" type="submit" disabled={saving}>{saving?"Saving...":"Create lead"}</button></div>
+    </form>}
+    <div className="leads-toolbar"><div className="lead-count"><strong>{leads.length}</strong><span>leads in this view</span></div><div className="lead-filters"><input aria-label="Search leads" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search name, email, company..."/><select aria-label="Filter by status" value={status} onChange={e=>setStatus(e.target.value)}><option value="all">All statuses</option><option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option><option value="disqualified">Disqualified</option></select></div></div>
+    {error && <div className="leads-error">{error} <button onClick={loadLeads}>Retry</button></div>}
+    <div className="panel leads-table-wrap">
+      {loading ? <div className="leads-state">Loading leads...</div> : leads.length === 0 ? <div className="leads-state"><b>No leads found</b><span>{search || status !== "all" ? "Try changing your search or filters." : "Create your first lead to start building your pipeline."}</span>{!search && status === "all" && <button className="text-link" onClick={()=>setShowForm(true)}>＋ Create your first lead</button>}</div> :
+      <table className="leads-table"><thead><tr><th>CONTACT</th><th>COMPANY</th><th>SOURCE</th><th>STATUS</th><th>ADDED</th><th/></tr></thead><tbody>{leads.map(lead=><tr key={lead.id}><td><strong>{lead.first_name} {lead.last_name}</strong><small>{lead.email}</small></td><td>{lead.company || "—"}</td><td>{lead.source || "—"}</td><td><select className={`status-select status-${lead.status}`} aria-label={`Status for ${lead.first_name}`} value={lead.status} onChange={e=>updateStatus(lead,e.target.value)}><option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option><option value="disqualified">Disqualified</option></select></td><td>{new Date(lead.created_at).toLocaleDateString()}</td><td><button className="delete-lead" aria-label={`Delete ${lead.first_name}`} onClick={()=>removeLead(lead)}>×</button></td></tr>)}</tbody></table>}
+    </div>
+    <p className="demo-note">Live records from your configured database · Changes are saved through the KRYPTA API</p>
+  </section>;
+}
+
 export default function App() {
   const [active,setActive] = useState("Overview");
   const [api,setApi] = useState("checking");
@@ -28,7 +106,7 @@ export default function App() {
     </aside>
     <main className="main">
       <header className="topbar"><div className="crumb">Workspace <span>/</span> <b>{active}</b></div><div className="top-actions"><span className={"api-status "+api}><i/>{api==="connected"?"API connected":api==="checking"?"Checking API":"API offline"}</span><button aria-label="Notifications" className="bell">♧</button><b className="user-avatar">MJ</b></div></header>
-      <div className="page">
+      <div className="page">{active === "Leads" ? <LeadsPage /> : <>
         <section className="welcome"><div><p className="eyebrow">{today} <i/></p><h1>Your business,<br/> in focus.</h1><p className="muted">Here's what's happening across your workspace.</p></div><button className="primary" onClick={()=>setActive("Leads")}><span>＋</span> Add new lead</button></section>
         <section className="metrics">{metrics.map(([label,value,change,icon])=><article className="metric" key={label}><div className="metric-label">{label}<i>{icon}</i></div><strong>{value}</strong><small><b>{change}</b> vs. previous period</small></article>)}</section>
         <section className="middle">
@@ -37,6 +115,7 @@ export default function App() {
         </section>
         <section className="bottom"><article className="panel integrations"><div><p className="eyebrow">CONNECTED WORKSPACE</p><h2>Your tools. One system.</h2><p className="muted">Bring customer data and everyday workflows into one operating view.</p></div><div className="connectors"><div><b className="hub">●</b><span><strong>HubSpot</strong><small>CRM connection</small></span><em>Planned</em></div><div><b className="gmail">M</b><span><strong>Gmail</strong><small>Email workflows</small></span><em>Planned</em></div><div><b className="sheets">▦</b><span><strong>Google Sheets</strong><small>Reporting data</small></span><em>Planned</em></div></div></article><article className="panel automation"><b className="bolt">ϟ</b><div><p className="eyebrow">AUTOMATION ENGINE</p><h2>Make busywork disappear.</h2><p className="muted">Build connected workflows that keep your team moving. Automation controls are planned for a future release.</p><button className="text-link" onClick={()=>setActive("Automations")}>Explore automations →</button></div></article></section>
         <footer><span>© 2026 KRYPTA</span><span>BUILD SMARTER. OPERATE BETTER.</span><span>FOUNDATION PREVIEW · DEMO DATA</span></footer>
+        </>}
       </div>
     </main>
   </div>;
