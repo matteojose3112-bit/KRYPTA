@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import RedirectResponse
 import jwt
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.core.config import settings
@@ -22,7 +22,7 @@ class HubSpotStatus(BaseModel):
     configured: bool
     connected: bool
     portal_id: str | None = None
-    scopes: list[str] = []
+    scopes: list[str] = Field(default_factory=list)
     last_sync_at: datetime | None = None
     status: str
 
@@ -112,7 +112,7 @@ def sync(user: User = Depends(get_current_user),
         run.completed_at = datetime.now(timezone.utc)
         db.commit()
         return HubSpotSyncResult(**result)
-    except (HubSpotError, Exception) as exc:
+    except Exception as exc:
         db.rollback()
         failed = db.get(IntegrationSyncRun, run.id)
         if failed:
