@@ -19,7 +19,7 @@ KRYPTA is an integrated business operations and revenue automation platform. It 
 - Workspace-specific sales stages and deal CRUD.
 - Sales pipeline UI with stage movement, lead linking, deal owner, amount and expected close date.
 - HubSpot OAuth authorization, encrypted access/refresh token storage, automatic token refresh, contact/deal import, idempotent remote-ID mapping and sync history.
-- Alembic migrations for leads, users, workspaces, memberships, stages, deals, activity and HubSpot integration state.
+- Alembic migrations for leads, users, workspaces, memberships, stages, deals, activity, HubSpot integration state and resumable sync cursors.
 - Pytest API tests and GitHub Actions CI for migrations, tests and production web build.
 
 The dashboard overview still contains explicitly labelled illustrative metrics. Leads, team membership and deals use the configured database.
@@ -39,7 +39,7 @@ The dashboard overview still contains explicitly labelled illustrative metrics. 
 
 ## Integrations
 
-- **HubSpot:** OAuth connection and one-way import of contacts into Leads and deals into the sales pipeline are implemented. The integration imports up to 1,000 records per object per run, tracks remote object IDs to avoid duplicate imports, refreshes access tokens, and records sync runs. It does not yet push KRYPTA edits back to HubSpot.
+- **HubSpot:** OAuth connection and one-way import of contacts into Leads and deals into the sales pipeline are implemented. The integration imports up to 1,000 records per object per run, resumes pagination on the next run, tracks remote object IDs to avoid duplicate imports, refreshes access tokens, and records sync runs. It does not yet push KRYPTA edits back to HubSpot.
 - **Gmail:** customer communication and follow-up workflows remain planned.
 - **Zapier webhooks:** event-driven connections to external tools.
 - **Google Sheets:** reporting exports and spreadsheet analysis.
