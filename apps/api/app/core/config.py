@@ -39,6 +39,8 @@ class Settings(BaseSettings):
                 raise ValueError("REQUIRE_EMAIL_VERIFICATION must be enabled in production")
             if not self.smtp_host or not self.smtp_from_email:
                 raise ValueError("SMTP_HOST and SMTP_FROM_EMAIL are required in production for account verification and recovery")
+            if not self.smtp_use_tls:
+                raise ValueError("SMTP_USE_TLS must be enabled in production")
             if "*" in self.allowed_origins:
                 raise ValueError("CORS_ORIGINS cannot contain wildcard origins when credentials are enabled")
             if any(not origin.lower().startswith("https://") for origin in self.allowed_origins):
