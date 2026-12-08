@@ -64,10 +64,14 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [ ] Add Zapier-compatible inbound and outbound webhooks.
 
 ## Phase 4 — Insight and reporting
+**Status: Initial live analytics delivered; historical conversion/cohort analysis remains planned**
 - [x] Define trusted KPI calculations and workspace-scoped aggregation queries.
 - [x] Build the live workspace overview with 7-, 30-, 90-day and all-time filters.
 - [x] Display pipeline value by currency, stage distribution, lead status, win rate and recent activity.
-- [ ] Add deeper BI dashboards, conversion trends and cohort analysis.
+- [x] Add a workspace Analytics page with lead/deal creation trends, current lead-status funnel, source qualification rates and current pipeline-stage distribution.
+- [x] Add 7-day, 30-day, 90-day and 12-month analytics windows with explicit metric definitions.
+- [ ] Add historical status-transition conversion rates, closed-revenue timing and true acquisition cohorts (requires reliable historical event timestamps).
+- [ ] Add revenue attribution and forecasting with currency-safe calculations.
 - [ ] Connect Google Sheets for controlled exports.
 - [ ] Add scheduled management reports and delivery history.
 
