@@ -41,6 +41,8 @@ class Settings(BaseSettings):
                 raise ValueError("SMTP_HOST and SMTP_FROM_EMAIL are required in production for account verification and recovery")
             if "*" in self.allowed_origins:
                 raise ValueError("CORS_ORIGINS cannot contain wildcard origins when credentials are enabled")
+            if any(not origin.lower().startswith("https://") for origin in self.allowed_origins):
+                raise ValueError("Every production CORS_ORIGINS entry must use HTTPS")
             if not self.web_app_url.lower().startswith("https://"):
                 raise ValueError("WEB_APP_URL must use HTTPS in production")
             if self.hubspot_client_secret and not self.hubspot_token_encryption_key:
