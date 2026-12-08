@@ -13,7 +13,9 @@ Browser -> React + Vite (apps/web)
              +-- Authentication and workspace authorization
              +-- CRM: leads, ownership and activity
              +-- Revenue: pipeline stages and deals
-             +-- Integration adapters (planned)
+             +-- Integration adapters
+             |     +-- HubSpot OAuth, token refresh and CRM import
+             |     +-- Gmail / Zapier / Sheets (planned)
              +-- Automation services (planned)
              |
              v
@@ -33,6 +35,9 @@ Browser -> React + Vite (apps/web)
 - **Pipeline stage:** workspace-specific ordered stage with probability and won/lost flags.
 - **Deal:** workspace-scoped opportunity linked optionally to a lead, stage and owner.
 - **Activity:** append-only workspace-scoped event for lead and deal changes.
+- **HubSpot connection:** one encrypted OAuth installation per workspace.
+- **HubSpot object map:** unique workspace/object/remote-ID mapping for idempotent imports.
+- **Integration sync run:** status, counts and errors for each import execution.
 
 ## Authentication and authorization
 
@@ -44,7 +49,7 @@ Browser -> React + Vite (apps/web)
 - CRM queries always constrain by the authorized workspace. Foreign-workspace records are not disclosed.
 - Passwords are hashed with Argon2. JWT signing secret is configured via environment and production mode rejects the development default.
 
-The browser currently stores the access token in session storage. Token revocation/refresh, email verification, password reset, login rate limiting and broader production hardening remain future work.
+The browser currently stores the KRYPTA access token in session storage. HubSpot provider tokens are encrypted at rest with a dedicated Fernet key; access tokens refresh before expiry. KRYPTA session revocation/refresh, email verification, password reset, login rate limiting and broader production hardening remain future work.
 
 ## Boundaries
 
@@ -63,6 +68,8 @@ The browser currently stores the access token in session storage. Token revocati
 - Workspace-aware endpoints accept `X-Workspace-ID`, which is checked against membership; the token's workspace is the default.
 - Validate cross-workspace relationships before writes.
 - Record CRM changes in the activity stream without logging credentials or sensitive message bodies.
+- HubSpot OAuth uses the date-versioned token endpoint; provider tokens never leave the API.
+- HubSpot sync uses remote-ID mappings and bounded pagination; initial sync is one-way into KRYPTA.
 
 ## Security baseline
 
