@@ -38,7 +38,7 @@ The overview dashboard now reads workspace-scoped KPIs, pipeline stage values, l
 | Lead generation | Capture and qualify demand | Lead intake, enrichment hooks, source attribution |
 | Sales pipeline | Move opportunities forward | Deals, stages, ownership, activity history |
 | Email follow-ups | Consistent communication | Gmail connection, manual sending, reusable templates and send history delivered; sequences planned |
-| Business intelligence | Understand performance | KPI dashboards, conversion trends, revenue analytics |
+| Business intelligence | Understand performance | Live KPI dashboard and workspace analytics delivered; historical conversion cohorts and revenue attribution planned |
 | Customer support | Keep customer work visible | Requests, priorities, assignment and response tracking |
 | Quotes & proposals | Manage commercial proposals | Quotes, line items, status, expiry and follow-up |
 | Workflow automation | Automate repeatable CRM work | Event triggers, conditions, allowlisted actions, execution history and retries |
@@ -144,6 +144,7 @@ All application routes are under `/api/v1`. Authenticated routes require `Author
 | GET / PATCH / DELETE | `/leads/{id}` | Retrieve, update or delete a lead |
 | GET | `/activity` | Workspace activity feed |
 | GET | `/dashboard/summary?period=30d` | Workspace KPI summary (`7d`, `30d`, `90d`, `all`) |
+| GET | `/dashboard/analytics?period=30d` | Lead/deal trends, current lead funnel, source qualification and pipeline stages (`7d`, `30d`, `90d`, `12m`) |
 | GET | `/activity/leads/{id}` | Lead activity history |
 | GET | `/pipeline/stages` | Workspace pipeline stages |
 | GET / POST | `/deals` | List or create opportunities |
