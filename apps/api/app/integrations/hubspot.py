@@ -210,7 +210,7 @@ def _upsert_deals(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, tok
         label = remote_stage.get("label", "").lower()
         probability = float(remote_stage.get("probability") or 0)
         probability_pct = probability * 100 if 0 <= probability <= 1 else probability
-        target_name = next((s.name for s in local_stages if s.name.lower() in label or label in s.name.lower()), None)
+        target_name = next((s.name for s in local_stages if label and (s.name.lower() in label or label in s.name.lower())), None)
         closed_value = remote_stage.get("closed", False)
         is_closed = closed_value is True or str(closed_value).lower() == "true"
         if not target_name and is_closed:
