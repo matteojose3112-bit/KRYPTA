@@ -86,9 +86,9 @@ def _google_userinfo(token: str) -> dict:
     try:
         response = httpx.get("https://openidconnect.googleapis.com/v1/userinfo", headers={"Authorization": f"Bearer {token}"}, timeout=20)
     except httpx.RequestError as exc:
-        raise GmailError("Could not reach Gmail. Retry after checking network connectivity.") from exc
+        raise GmailError("Could not reach Google identity service. Retry after checking network connectivity.") from exc
     if response.is_error:
-        raise GmailError(f"Gmail API request failed ({response.status_code}). Check the granted Gmail scope.")
+        raise GmailError(f"Google identity lookup failed ({response.status_code}). Check the OpenID email scopes.")
     return response.json()
 
 
@@ -101,7 +101,7 @@ def save_oauth_tokens(db: Session, workspace_id: uuid.UUID, user_id: uuid.UUID, 
     if not tokens.get("access_token") or not tokens.get("refresh_token"):
         raise GmailError("Google did not return an offline refresh token. Revoke KRYPTA access in Google Account settings and reconnect.")
     profile = _google_userinfo(tokens["access_token"])
-    email_address = (profile.get("emailAddress") or "").strip().lower()
+    email_address = (profile.get("email") or "").strip().lower()
     if not email_address:
         raise GmailError("Google did not return the connected Gmail address.")
     connection = db.scalar(select(GmailConnection).where(GmailConnection.workspace_id == workspace_id))
