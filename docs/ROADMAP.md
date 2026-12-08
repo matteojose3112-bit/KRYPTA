@@ -27,7 +27,6 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [x] Add database-backed login throttling by IP and normalized account identifier.
 - [x] Add production configuration guards for HTTPS, JWT strength, SMTP and mandatory email verification.
 - [ ] Add structured logging, broader security review and browser end-to-end test coverage.
-- [ ] Add browser end-to-end test coverage.
 - [x] Add dashboard API tests for persisted KPI calculations, date filters and workspace isolation.
 
 ## Phase 2 — CRM and revenue workflow
