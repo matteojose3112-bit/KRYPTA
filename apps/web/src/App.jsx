@@ -1,16 +1,71 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 const groups = [
-  { title: "WORKSPACE", items: [["Overview","◫"],["Leads","⌁"],["Sales pipeline","⇢"],["Customers","◎"]] },
+  { title: "WORKSPACE", items: [["Overview","◫"],["Leads","⌁"],["Sales pipeline","⇢"],["Team & access","◎"]] },
   { title: "OPERATIONS", items: [["Inbox & follow-ups","↗"],["Support","◌"],["Quotes","▤"],["Campaigns","◈"]] },
   { title: "INTELLIGENCE", items: [["Analytics","⌁"],["Reports","▥"],["Automations","ϟ"],["Integrations","⛓"]] }
 ];
 const metrics = [["Pipeline value","$284,500","+12.8%","↗"],["Open opportunities","48","+6.2%","◈"],["New leads","126","+18.4%","⌁"],["Win rate","32.6%","+4.1%","◎"]];
 const activity = [["JM","Jordan Mitchell","moved a deal to Proposal","12 min ago","violet"],["AS","Avery Stone","added a new lead","38 min ago","blue"],["RK","Riley Kim","sent a follow-up email","1 hr ago","amber"],["TC","Taylor Chen","closed a support request","2 hrs ago","green"]];
 
+async function apiFetch(path, options = {}) {
+  const token = sessionStorage.getItem("krypta_token");
+  const workspace = sessionStorage.getItem("krypta_workspace");
+  const headers = { ...(options.headers || {}) };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (workspace) headers["X-Workspace-ID"] = workspace;
+  if (options.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
+  return fetch(path, { ...options, headers });
+}
+async function responseError(response, fallback) {
+  let body = {};
+  try { body = await response.json(); } catch {}
+  const detail = body.detail;
+  throw new Error(Array.isArray(detail) ? detail.map(x => x.msg).join(", ") : detail || fallback);
+}
 
-function LeadsPage() {
+function AuthPage({ onAuthenticated }) {
+  const [mode, setMode] = useState("login");
+  const [form, setForm] = useState({ email: "", password: "", full_name: "", workspace_name: "" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function submit(event) {
+    event.preventDefault(); setBusy(true); setError("");
+    try {
+      const response = await fetch(`/api/v1/auth/${mode === "login" ? "login" : "register"}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(mode === "login" ? { email: form.email, password: form.password } : form)
+      });
+      if (!response.ok) await responseError(response, "Unable to authenticate.");
+      onAuthenticated(await response.json());
+    } catch (err) { setError(err.message || "Unable to authenticate."); }
+    finally { setBusy(false); }
+  }
+  return <main className="auth-shell">
+    <section className="auth-card">
+      <a className="brand auth-brand" href="#"><span className="brand-mark">K</span><span className="brand-name">KRYPTA<span>.</span></span></a>
+      <p className="eyebrow">BUSINESS OPERATIONS PLATFORM</p>
+      <h1>{mode === "login" ? "Welcome back." : "Build your workspace."}</h1>
+      <p className="muted">{mode === "login" ? "Sign in to pick up where your business left off." : "Create your account and launch your first secure workspace."}</p>
+      <form onSubmit={submit} className="auth-form">
+        {mode === "register" && <>
+          <label>Full name<input required minLength="2" maxLength="120" value={form.full_name} onChange={e=>setForm({...form,full_name:e.target.value})} placeholder="Your name"/></label>
+          <label>Workspace name<input required minLength="2" maxLength="120" value={form.workspace_name} onChange={e=>setForm({...form,workspace_name:e.target.value})} placeholder="Your company or team"/></label>
+        </>}
+        <label>Email address<input required type="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})} placeholder="you@company.com"/></label>
+        <label>Password<input required type="password" minLength={mode === "register" ? 10 : 1} value={form.password} onChange={e=>setForm({...form,password:e.target.value})} placeholder={mode === "register" ? "At least 10 characters" : "Your password"}/></label>
+        {error && <p className="form-error">{error}</p>}
+        <button className="primary auth-submit" disabled={busy}>{busy ? "Please wait..." : mode === "login" ? "Sign in" : "Create account"}</button>
+      </form>
+      <p className="auth-switch">{mode === "login" ? "New to KRYPTA?" : "Already have an account?"} <button onClick={()=>{setMode(mode === "login" ? "register" : "login");setError("");}}>{mode === "login" ? "Create an account" : "Sign in"}</button></p>
+      <small className="auth-foot">Your workspace data is isolated from other organizations.</small>
+    </section>
+  </main>;
+}
+
+function LeadsPage({ workspaceId }) {
   const [leads, setLeads] = useState([]);
+  const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
@@ -18,7 +73,9 @@ function LeadsPage() {
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
-  const [form, setForm] = useState({ first_name: "", last_name: "", email: "", company: "", source: "Website", notes: "" });
+  const [selectedHistory, setSelectedHistory] = useState(null);
+  const [history, setHistory] = useState([]);
+  const [form, setForm] = useState({ first_name: "", last_name: "", email: "", company: "", source: "Website", notes: "", assigned_to_user_id: "" });
 
   async function loadLeads() {
     setLoading(true); setError("");
@@ -26,43 +83,54 @@ function LeadsPage() {
       const params = new URLSearchParams();
       if (search.trim()) params.set("search", search.trim());
       if (status !== "all") params.set("status", status);
-      const response = await fetch(`/api/v1/leads?${params.toString()}`);
-      if (!response.ok) throw new Error("Could not load leads. Check that the API is running and the database is migrated.");
+      const response = await apiFetch(`/api/v1/leads?${params.toString()}`);
+      if (!response.ok) await responseError(response, "Could not load leads.");
       setLeads(await response.json());
     } catch (err) { setError(err.message || "Unable to load leads."); }
     finally { setLoading(false); }
   }
-  useEffect(() => { loadLeads(); }, [search, status]);
+  async function loadMembers() {
+    if (!workspaceId) return;
+    const response = await apiFetch(`/api/v1/workspaces/${workspaceId}/members`);
+    if (response.ok) setMembers(await response.json());
+  }
+  useEffect(() => { loadLeads(); }, [search, status, workspaceId]);
+  useEffect(() => { loadMembers(); }, [workspaceId]);
 
   async function createLead(event) {
     event.preventDefault(); setSaving(true); setFormError("");
     try {
-      const response = await fetch("/api/v1/leads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.detail?.[0]?.msg || body.detail || "Unable to create lead.");
-      setForm({ first_name: "", last_name: "", email: "", company: "", source: "Website", notes: "" });
+      const payload = { ...form, assigned_to_user_id: form.assigned_to_user_id || null };
+      const response = await apiFetch("/api/v1/leads", { method: "POST", body: JSON.stringify(payload) });
+      if (!response.ok) await responseError(response, "Unable to create lead.");
+      setForm({ first_name: "", last_name: "", email: "", company: "", source: "Website", notes: "", assigned_to_user_id: "" });
       setShowForm(false); await loadLeads();
-    } catch (err) { setFormError(String(err.message || "Unable to create lead.")); }
+    } catch (err) { setFormError(err.message || "Unable to create lead."); }
     finally { setSaving(false); }
   }
-  async function updateStatus(lead, nextStatus) {
+  async function updateLead(lead, patch) {
     try {
-      const response = await fetch(`/api/v1/leads/${lead.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: nextStatus }) });
-      if (!response.ok) throw new Error("Could not update this lead.");
+      const response = await apiFetch(`/api/v1/leads/${lead.id}`, { method: "PATCH", body: JSON.stringify(patch) });
+      if (!response.ok) await responseError(response, "Could not update this lead.");
       await loadLeads();
     } catch (err) { setError(err.message); }
   }
   async function removeLead(lead) {
     if (!window.confirm(`Delete ${lead.first_name} ${lead.last_name}?`)) return;
     try {
-      const response = await fetch(`/api/v1/leads/${lead.id}`, { method: "DELETE" });
-      if (!response.ok) throw new Error("Could not delete this lead.");
+      const response = await apiFetch(`/api/v1/leads/${lead.id}`, { method: "DELETE" });
+      if (!response.ok) await responseError(response, "Could not delete this lead.");
       await loadLeads();
     } catch (err) { setError(err.message); }
   }
+  async function showActivity(lead) {
+    setSelectedHistory(lead); setHistory([]);
+    const response = await apiFetch(`/api/v1/activity/leads/${lead.id}`);
+    if (response.ok) setHistory(await response.json());
+  }
 
   return <section className="leads-page">
-    <div className="leads-heading"><div><p className="eyebrow">CUSTOMER RELATIONSHIP MANAGEMENT</p><h1>Leads</h1><p className="muted">Capture prospects, keep records current, and move opportunities forward.</p></div><button className="primary" onClick={() => { setShowForm(!showForm); setFormError(""); }}>＋ Add lead</button></div>
+    <div className="leads-heading"><div><p className="eyebrow">CUSTOMER RELATIONSHIP MANAGEMENT</p><h1>Leads</h1><p className="muted">Capture prospects, assign ownership, and keep every interaction traceable.</p></div><button className="primary" onClick={() => { setShowForm(!showForm); setFormError(""); }}>＋ Add lead</button></div>
     {showForm && <form className="lead-form panel" onSubmit={createLead}>
       <div className="panel-head"><div><p className="eyebrow">NEW RECORD</p><h2>Create a lead</h2></div><button type="button" className="filter" onClick={() => setShowForm(false)}>Close ×</button></div>
       <div className="lead-form-grid">
@@ -71,6 +139,7 @@ function LeadsPage() {
         <label>Email<input required type="email" maxLength="254" value={form.email} onChange={e=>setForm({...form,email:e.target.value})} placeholder="jordan@company.com"/></label>
         <label>Company<input maxLength="160" value={form.company} onChange={e=>setForm({...form,company:e.target.value})} placeholder="Company name"/></label>
         <label>Lead source<select value={form.source} onChange={e=>setForm({...form,source:e.target.value})}><option>Website</option><option>Referral</option><option>LinkedIn</option><option>Campaign</option><option>Other</option></select></label>
+        <label>Assign to<select value={form.assigned_to_user_id} onChange={e=>setForm({...form,assigned_to_user_id:e.target.value})}><option value="">Unassigned</option>{members.map(m=><option key={m.user.id} value={m.user.id}>{m.user.full_name}</option>)}</select></label>
         <label className="lead-notes">Notes<textarea maxLength="5000" value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})} placeholder="Context, needs, or next steps..."/></label>
       </div>
       {formError && <p className="form-error">{formError}</p>}
@@ -80,41 +149,174 @@ function LeadsPage() {
     {error && <div className="leads-error">{error} <button onClick={loadLeads}>Retry</button></div>}
     <div className="panel leads-table-wrap">
       {loading ? <div className="leads-state">Loading leads...</div> : leads.length === 0 ? <div className="leads-state"><b>No leads found</b><span>{search || status !== "all" ? "Try changing your search or filters." : "Create your first lead to start building your pipeline."}</span>{!search && status === "all" && <button className="text-link" onClick={()=>setShowForm(true)}>＋ Create your first lead</button>}</div> :
-      <table className="leads-table"><thead><tr><th>CONTACT</th><th>COMPANY</th><th>SOURCE</th><th>STATUS</th><th>ADDED</th><th/></tr></thead><tbody>{leads.map(lead=><tr key={lead.id}><td><strong>{lead.first_name} {lead.last_name}</strong><small>{lead.email}</small></td><td>{lead.company || "—"}</td><td>{lead.source || "—"}</td><td><select className={`status-select status-${lead.status}`} aria-label={`Status for ${lead.first_name}`} value={lead.status} onChange={e=>updateStatus(lead,e.target.value)}><option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option><option value="disqualified">Disqualified</option></select></td><td>{new Date(lead.created_at).toLocaleDateString()}</td><td><button className="delete-lead" aria-label={`Delete ${lead.first_name}`} onClick={()=>removeLead(lead)}>×</button></td></tr>)}</tbody></table>}
+      <table className="leads-table"><thead><tr><th>CONTACT</th><th>COMPANY</th><th>OWNER</th><th>STATUS</th><th>ADDED</th><th>HISTORY</th><th/></tr></thead><tbody>{leads.map(lead=><tr key={lead.id}><td><strong>{lead.first_name} {lead.last_name}</strong><small>{lead.email}</small></td><td>{lead.company || "—"}</td><td><select className="owner-select" aria-label={`Owner for ${lead.first_name}`} value={lead.assigned_to_user_id || ""} onChange={e=>updateLead(lead,{assigned_to_user_id:e.target.value || null})}><option value="">Unassigned</option>{members.map(m=><option key={m.user.id} value={m.user.id}>{m.user.full_name}</option>)}</select></td><td><select className={`status-select status-${lead.status}`} aria-label={`Status for ${lead.first_name}`} value={lead.status} onChange={e=>updateLead(lead,{status:e.target.value})}><option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option><option value="disqualified">Disqualified</option></select></td><td>{new Date(lead.created_at).toLocaleDateString()}</td><td><button className="filter" onClick={()=>showActivity(lead)}>View</button></td><td><button className="delete-lead" aria-label={`Delete ${lead.first_name}`} onClick={()=>removeLead(lead)}>×</button></td></tr>)}</tbody></table>}
     </div>
-    <p className="demo-note">Live records from your configured database · Changes are saved through the KRYPTA API</p>
+    {selectedHistory && <div className="panel history-panel"><div className="panel-head"><div><p className="eyebrow">AUDIT TRAIL</p><h2>{selectedHistory.first_name} {selectedHistory.last_name}</h2></div><button className="filter" onClick={()=>setSelectedHistory(null)}>Close ×</button></div>{history.length ? history.map(item=><div className="history-item" key={item.id}><b>{item.summary}</b><small>{item.action} · {new Date(item.created_at).toLocaleString()}</small></div>) : <p className="muted">No activity recorded yet.</p>}</div>}
+    <p className="demo-note">Workspace-scoped live records · Ownership and changes are recorded in the activity history.</p>
+  </section>;
+}
+
+function PipelinePage({ workspaceId }) {
+  const [stages, setStages] = useState([]);
+  const [deals, setDeals] = useState([]);
+  const [leads, setLeads] = useState([]);
+  const [members, setMembers] = useState([]);
+  const [showForm, setShowForm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [form, setForm] = useState({ title: "", amount: "", currency: "USD", stage_id: "", lead_id: "", owner_user_id: "", expected_close_date: "", notes: "" });
+
+  async function load() {
+    setError("");
+    try {
+      const [s,d,l,m] = await Promise.all([
+        apiFetch("/api/v1/pipeline/stages"), apiFetch("/api/v1/deals"),
+        apiFetch("/api/v1/leads?limit=100"), apiFetch(`/api/v1/workspaces/${workspaceId}/members`)
+      ]);
+      for (const response of [s,d,l,m]) if (!response.ok) await responseError(response,"Unable to load pipeline.");
+      const [stageData,dealData,leadData,memberData] = await Promise.all([s.json(),d.json(),l.json(),m.json()]);
+      setStages(stageData); setDeals(dealData); setLeads(leadData); setMembers(memberData);
+      setForm(current=>({...current,stage_id:current.stage_id || stageData[0]?.id || ""}));
+    } catch(err) { setError(err.message); }
+  }
+  useEffect(()=>{load();},[workspaceId]);
+  async function createDeal(event) {
+    event.preventDefault(); setBusy(true); setError("");
+    try {
+      const payload = {...form, amount: form.amount || "0", stage_id: form.stage_id,
+        lead_id: form.lead_id || null, owner_user_id: form.owner_user_id || null,
+        expected_close_date: form.expected_close_date || null};
+      const response = await apiFetch("/api/v1/deals",{method:"POST",body:JSON.stringify(payload)});
+      if(!response.ok) await responseError(response,"Unable to create deal.");
+      setShowForm(false); setForm({...form,title:"",amount:"",lead_id:"",owner_user_id:"",expected_close_date:"",notes:""}); await load();
+    } catch(err){setError(err.message);}
+    finally{setBusy(false);}
+  }
+  async function moveDeal(deal, stage_id) {
+    try {
+      const response=await apiFetch(`/api/v1/deals/${deal.id}`,{method:"PATCH",body:JSON.stringify({stage_id})});
+      if(!response.ok) await responseError(response,"Unable to move deal.");
+      await load();
+    } catch(err){setError(err.message);}
+  }
+  async function removeDeal(deal) {
+    if(!window.confirm(`Delete deal “${deal.title}”?`)) return;
+    const response=await apiFetch(`/api/v1/deals/${deal.id}`,{method:"DELETE"});
+    if(!response.ok){setError("Unable to delete deal.");return;} await load();
+  }
+  const total = useMemo(()=>deals.reduce((sum,d)=>sum+Number(d.amount),0),[deals]);
+  return <section className="pipeline-page">
+    <div className="leads-heading"><div><p className="eyebrow">REVENUE EXECUTION</p><h1>Sales pipeline</h1><p className="muted">Track opportunities from qualification through close.</p></div><button className="primary" onClick={()=>setShowForm(!showForm)}>＋ Add deal</button></div>
+    <div className="pipeline-summary"><div className="panel"><small>OPEN DEALS</small><strong>{deals.filter(d=>!stages.find(s=>s.id===d.stage_id)?.is_won&&!stages.find(s=>s.id===d.stage_id)?.is_lost).length}</strong></div><div className="panel"><small>TOTAL DEAL VALUE</small><strong>{total.toLocaleString("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0})}</strong></div><div className="panel"><small>PIPELINE STAGES</small><strong>{stages.length}</strong></div></div>
+    {showForm && <form className="lead-form panel" onSubmit={createDeal}><div className="panel-head"><h2>Create opportunity</h2><button type="button" className="filter" onClick={()=>setShowForm(false)}>Close ×</button></div><div className="lead-form-grid">
+      <label>Deal name<input required minLength="2" maxLength="180" value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="Annual service agreement"/></label>
+      <label>Value<input required type="number" min="0" step="0.01" value={form.amount} onChange={e=>setForm({...form,amount:e.target.value})} placeholder="15000"/></label>
+      <label>Currency<select value={form.currency} onChange={e=>setForm({...form,currency:e.target.value})}><option>USD</option><option>EUR</option><option>GBP</option><option>CAD</option><option>COP</option></select></label>
+      <label>Stage<select required value={form.stage_id} onChange={e=>setForm({...form,stage_id:e.target.value})}>{stages.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+      <label>Related lead<select value={form.lead_id} onChange={e=>setForm({...form,lead_id:e.target.value})}><option value="">No linked lead</option>{leads.map(l=><option key={l.id} value={l.id}>{l.first_name} {l.last_name}</option>)}</select></label>
+      <label>Owner<select value={form.owner_user_id} onChange={e=>setForm({...form,owner_user_id:e.target.value})}><option value="">Unassigned</option>{members.map(m=><option key={m.user.id} value={m.user.id}>{m.user.full_name}</option>)}</select></label>
+      <label>Expected close<input type="date" value={form.expected_close_date} onChange={e=>setForm({...form,expected_close_date:e.target.value})}/></label>
+      <label className="lead-notes">Notes<textarea maxLength="5000" value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})}/></label>
+    </div><div className="form-actions"><button type="button" className="filter" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary" disabled={busy}>{busy?"Saving...":"Create deal"}</button></div></form>}
+    {error&&<div className="leads-error">{error}</div>}
+    <div className="kanban">{stages.map(stage=><section className="kanban-column" key={stage.id}><div className="kanban-head"><span>{stage.name}</span><b>{deals.filter(d=>d.stage_id===stage.id).length}</b></div><small className="stage-probability">{stage.probability}% probability</small>
+      {deals.filter(d=>d.stage_id===stage.id).map(deal=><article className="deal-card panel" key={deal.id}><div className="deal-card-head"><strong>{deal.title}</strong><button className="delete-lead" onClick={()=>removeDeal(deal)}>×</button></div><b className="deal-amount">{Number(deal.amount).toLocaleString("en-US",{style:"currency",currency:deal.currency,maximumFractionDigits:0})}</b><small>{deal.expected_close_date?new Date(deal.expected_close_date+"T00:00:00").toLocaleDateString():"No close date"}</small><select aria-label={`Move ${deal.title} to stage`} value={deal.stage_id} onChange={e=>moveDeal(deal,e.target.value)}>{stages.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></article>)}
+      {deals.filter(d=>d.stage_id===stage.id).length===0&&<p className="empty-stage">No opportunities yet</p>}
+    </section>)}</div>
+  </section>;
+}
+
+function TeamPage({ workspace, onWorkspaceCreated, user }) {
+  const [members,setMembers]=useState([]);
+  const [email,setEmail]=useState("");
+  const [role,setRole]=useState("member");
+  const [workspaceName,setWorkspaceName]=useState("");
+  const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");
+  const [busy,setBusy]=useState(false);
+  async function load(){const r=await apiFetch(`/api/v1/workspaces/${workspace.id}/members`);if(r.ok)setMembers(await r.json());}
+  useEffect(()=>{if(workspace?.id)load();},[workspace?.id]);
+  async function addMember(e){e.preventDefault();setBusy(true);setError("");setNotice("");try{const r=await apiFetch(`/api/v1/workspaces/${workspace.id}/members`,{method:"POST",body:JSON.stringify({email,role})});if(!r.ok)await responseError(r,"Unable to add member.");setEmail("");setNotice("Member added.");await load();}catch(err){setError(err.message);}finally{setBusy(false);}}
+  async function updateRole(member,next){const r=await apiFetch(`/api/v1/workspaces/${workspace.id}/members/${member.user.id}`,{method:"PATCH",body:JSON.stringify({role:next})});if(!r.ok){setError("Unable to update member role.");return;}await load();}
+  async function remove(member){if(!window.confirm(`Remove ${member.user.full_name} from this workspace?`))return;const r=await apiFetch(`/api/v1/workspaces/${workspace.id}/members/${member.user.id}`,{method:"DELETE"});if(!r.ok){setError("Unable to remove member.");return;}await load();}
+  async function createWorkspace(e){e.preventDefault();setBusy(true);setError("");try{const r=await apiFetch("/api/v1/workspaces",{method:"POST",body:JSON.stringify({name:workspaceName})});if(!r.ok)await responseError(r,"Unable to create workspace.");const w=await r.json();setWorkspaceName("");await onWorkspaceCreated(w);}catch(err){setError(err.message);}finally{setBusy(false);}}
+  return <section className="team-page"><div className="leads-heading"><div><p className="eyebrow">WORKSPACE ADMINISTRATION</p><h1>Team & access</h1><p className="muted">Manage membership and control who can change workspace data.</p></div></div>
+    {error&&<div className="leads-error">{error}</div>}{notice&&<p className="success-note">{notice}</p>}
+    <div className="panel team-panel"><div className="panel-head"><div><p className="eyebrow">CURRENT WORKSPACE</p><h2>{workspace.name}</h2></div><span className="role-pill">{workspace.role}</span></div>
+      <form className="invite-form" onSubmit={addMember}><label>Invite an existing KRYPTA user<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="teammate@company.com"/></label><label>Role<select value={role} onChange={e=>setRole(e.target.value)}><option value="member">Member — can edit CRM</option><option value="viewer">Viewer — read only</option><option value="admin">Admin — manage team</option></select></label><button className="primary" disabled={busy}>Add member</button></form>
+      <div className="member-list">{members.map(m=><div className="member-row" key={m.user.id}><b className="user-avatar">{m.user.full_name.split(" ").map(x=>x[0]).slice(0,2).join("").toUpperCase()}</b><span><strong>{m.user.full_name}</strong><small>{m.user.email}</small></span>{m.role==="owner"?<span className="role-pill">Owner</span>:<><select value={m.role} onChange={e=>updateRole(m,e.target.value)} disabled={workspace.role!=="owner"&&workspace.role!=="admin"||m.role==="admin"&&workspace.role!=="owner"}><option value="admin">Admin</option><option value="member">Member</option><option value="viewer">Viewer</option></select><button className="filter" onClick={()=>remove(m)}>Remove</button></>}</div>)}</div>
+    </div>
+    <div className="panel team-panel workspace-create"><p className="eyebrow">MULTI-WORKSPACE</p><h2>Create another workspace</h2><p className="muted">Keep client or business operations separated under your account.</p><form className="invite-form" onSubmit={createWorkspace}><label>Workspace name<input required minLength="2" maxLength="120" value={workspaceName} onChange={e=>setWorkspaceName(e.target.value)} placeholder="New business or client"/></label><button className="primary" disabled={busy}>Create workspace</button></form></div>
   </section>;
 }
 
 export default function App() {
-  const [active,setActive] = useState("Overview");
-  const [api,setApi] = useState("checking");
-  const today = new Intl.DateTimeFormat("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"}).format(new Date()).toUpperCase();
-  useEffect(() => {
-    let mounted = true;
-    fetch("/api/v1/health").then(r => r.ok ? r.json() : Promise.reject())
-      .then(() => mounted && setApi("connected"))
-      .catch(() => mounted && setApi("offline"));
-    return () => { mounted = false; };
-  }, []);
+  const [token,setToken]=useState(()=>sessionStorage.getItem("krypta_token")||"");
+  const [user,setUser]=useState(null);
+  const [workspaces,setWorkspaces]=useState([]);
+  const [workspaceId,setWorkspaceId]=useState(()=>sessionStorage.getItem("krypta_workspace")||"");
+  const [active,setActive]=useState("Overview");
+  const [api,setApi]=useState("checking");
+  const [authLoading,setAuthLoading]=useState(Boolean(sessionStorage.getItem("krypta_token")));
+  const workspace=workspaces.find(w=>w.id===workspaceId)||workspaces[0];
+  const today=new Intl.DateTimeFormat("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"}).format(new Date()).toUpperCase();
+
+  function acceptAuth(data){
+    sessionStorage.setItem("krypta_token",data.access_token);
+    sessionStorage.setItem("krypta_workspace",data.active_workspace_id);
+    setToken(data.access_token);setUser(data.user);setWorkspaces(data.workspaces);setWorkspaceId(data.active_workspace_id);
+  }
+  function logout(){sessionStorage.removeItem("krypta_token");sessionStorage.removeItem("krypta_workspace");setToken("");setUser(null);setWorkspaces([]);setWorkspaceId("");}
+  useEffect(()=>{
+    if(!token){setAuthLoading(false);return;}
+    let mounted=true;
+    Promise.all([apiFetch("/api/v1/auth/me"),apiFetch("/api/v1/workspaces")]).then(async([u,w])=>{
+      if(!u.ok||!w.ok)throw new Error("Session expired");
+      const [userData,workspaceData]=await Promise.all([u.json(),w.json()]);
+      if(!mounted)return;
+      setUser(userData);setWorkspaces(workspaceData);
+      const stored=sessionStorage.getItem("krypta_workspace");
+      const selected=workspaceData.find(x=>x.id===stored)||workspaceData[0];
+      if(selected){setWorkspaceId(selected.id);sessionStorage.setItem("krypta_workspace",selected.id);}
+      else logout();
+    }).catch(()=>{if(mounted)logout();}).finally(()=>mounted&&setAuthLoading(false));
+    return()=>{mounted=false;};
+  },[token]);
+  useEffect(()=>{
+    if(!token)return;
+    apiFetch("/api/v1/health").then(r=>setApi(r.ok?"connected":"offline")).catch(()=>setApi("offline"));
+  },[token]);
+  async function changeWorkspace(id){
+    const response=await apiFetch("/api/v1/auth/select-workspace",{method:"POST",body:JSON.stringify({workspace_id:id})});
+    if(!response.ok)return;
+    const data=await response.json();acceptAuth(data);setActive("Overview");
+  }
+  async function createWorkspace(w){
+    const response=await apiFetch("/api/v1/auth/select-workspace",{method:"POST",body:JSON.stringify({workspace_id:w.id})});
+    if(response.ok){const data=await response.json();acceptAuth(data);setActive("Overview");}
+  }
+  if(authLoading)return <main className="auth-shell"><div className="auth-card"><p className="eyebrow">KRYPTA</p><h1>Loading workspace…</h1></div></main>;
+  if(!token||!user)return <AuthPage onAuthenticated={acceptAuth}/>;
+
   return <div className="shell">
     <aside className="sidebar">
       <a className="brand" href="#"><span className="brand-mark">K</span><span className="brand-name">KRYPTA<span>.</span></span></a>
-      <div className="workspace"><b>N</b><span><strong>Northstar Studio</strong><small>Workspace</small></span><i>⌄</i></div>
-      <nav>{groups.map(group=><section className="nav-group" key={group.title}><h3>{group.title}</h3>{group.items.map(([label,icon])=><button key={label} className={active===label?"nav-link selected":"nav-link"} onClick={()=>setActive(label)}><span>{icon}</span>{label}{label==="Inbox & follow-ups"&&<em>4</em>}</button>)}</section>)}</nav>
-      <div className="sidebar-bottom"><div className="brand-note"><b>✦</b><strong>Your command center.</strong><p>One clear view of the work moving your business forward.</p></div><div className="user-row"><b>MJ</b><span><strong>Workspace admin</strong><small>Admin account</small></span><i>···</i></div></div>
+      <div className="workspace"><b>{workspace?.name?.[0]||"K"}</b><span><strong>{workspace?.name||"Workspace"}</strong><small>{workspace?.role||"Member"}</small></span><i>⌄</i></div>
+      <nav>{groups.map(group=><section className="nav-group" key={group.title}><h3>{group.title}</h3>{group.items.map(([label,icon])=><button key={label} className={active===label?"nav-link selected":"nav-link"} onClick={()=>setActive(label)}><span>{icon}</span>{label}</button>)}</section>)}</nav>
+      <div className="sidebar-bottom"><div className="brand-note"><b>✦</b><strong>Your command center.</strong><p>One clear view of the work moving your business forward.</p></div><div className="user-row"><b>{user.full_name.split(" ").map(x=>x[0]).slice(0,2).join("").toUpperCase()}</b><span><strong>{user.full_name}</strong><small>{user.email}</small></span><button className="signout" onClick={logout}>↗</button></div></div>
     </aside>
     <main className="main">
-      <header className="topbar"><div className="crumb">Workspace <span>/</span> <b>{active}</b></div><div className="top-actions"><span className={"api-status "+api}><i/>{api==="connected"?"API connected":api==="checking"?"Checking API":"API offline"}</span><button aria-label="Notifications" className="bell">♧</button><b className="user-avatar">MJ</b></div></header>
-      <div className="page">{active === "Leads" ? <LeadsPage /> : <>
-        <section className="welcome"><div><p className="eyebrow">{today} <i/></p><h1>Your business,<br/> in focus.</h1><p className="muted">Here's what's happening across your workspace.</p></div><button className="primary" onClick={()=>setActive("Leads")}><span>＋</span> Add new lead</button></section>
-        <section className="metrics">{metrics.map(([label,value,change,icon])=><article className="metric" key={label}><div className="metric-label">{label}<i>{icon}</i></div><strong>{value}</strong><small><b>{change}</b> vs. previous period</small></article>)}</section>
-        <section className="middle">
-          <article className="panel pipeline"><div className="panel-head"><div><p className="eyebrow">REVENUE OVERVIEW</p><h2>Pipeline performance</h2></div><button className="filter">Last 30 days⌄</button></div><div className="chart-total"><strong>$284,500</strong><b>↗ 12.8%</b><small>total pipeline value</small></div><div className="chart-area"><div className="y-labels"><span>$300k</span><span>$200k</span><span>$100k</span><span>$0</span></div><svg viewBox="0 0 680 190" preserveAspectRatio="none" role="img" aria-label="Illustrative pipeline trend"><defs><linearGradient id="fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#9a83ff" stopOpacity=".25"/><stop offset="100%" stopColor="#9a83ff" stopOpacity="0"/></linearGradient></defs>{[15,65,115,165].map(y=><line key={y} x1="0" x2="680" y1={y} y2={y} className="gridline"/>)}<path d="M0 142 C35 133 44 145 80 120 S132 110 160 120 S210 82 244 93 S291 105 326 74 S379 88 410 65 S455 74 490 49 S544 66 570 38 S630 52 680 17 L680 180 L0 180Z" fill="url(#fill)"/><path d="M0 142 C35 133 44 145 80 120 S132 110 160 120 S210 82 244 93 S291 105 326 74 S379 88 410 65 S455 74 490 49 S544 66 570 38 S630 52 680 17" className="trend"/><circle cx="680" cy="17" r="5" className="point"/></svg></div><div className="x-labels"><span>Nov 10</span><span>Nov 15</span><span>Nov 20</span><span>Nov 25</span><span>Nov 30</span><span>Dec 8</span></div><p className="demo-note">Illustrative preview data · connect your CRM to see live performance</p></article>
-          <article className="panel activity"><div className="panel-head"><div><p className="eyebrow">WORKSPACE PULSE</p><h2>Recent activity</h2></div><button className="filter">···</button></div><div className="activity-list">{activity.map(([initials,name,action,time,color])=><div className="activity-row" key={name}><b className={"initials "+color}>{initials}</b><span><p><strong>{name}</strong> {action}</p><small>{time}</small></span></div>)}</div><button className="text-link" onClick={()=>setActive("Reports")}>View activity log →</button></article>
-        </section>
-        <section className="bottom"><article className="panel integrations"><div><p className="eyebrow">CONNECTED WORKSPACE</p><h2>Your tools. One system.</h2><p className="muted">Bring customer data and everyday workflows into one operating view.</p></div><div className="connectors"><div><b className="hub">●</b><span><strong>HubSpot</strong><small>CRM connection</small></span><em>Planned</em></div><div><b className="gmail">M</b><span><strong>Gmail</strong><small>Email workflows</small></span><em>Planned</em></div><div><b className="sheets">▦</b><span><strong>Google Sheets</strong><small>Reporting data</small></span><em>Planned</em></div></div></article><article className="panel automation"><b className="bolt">ϟ</b><div><p className="eyebrow">AUTOMATION ENGINE</p><h2>Make busywork disappear.</h2><p className="muted">Build connected workflows that keep your team moving. Automation controls are planned for a future release.</p><button className="text-link" onClick={()=>setActive("Automations")}>Explore automations →</button></div></article></section>
-        <footer><span>© 2026 KRYPTA</span><span>BUILD SMARTER. OPERATE BETTER.</span><span>FOUNDATION PREVIEW · DEMO DATA</span></footer>
+      <header className="topbar"><div className="crumb">Workspace <span>/</span> <b>{active}</b></div><div className="top-actions"><select className="workspace-switch" aria-label="Switch workspace" value={workspaceId} onChange={e=>changeWorkspace(e.target.value)}>{workspaces.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select><span className={"api-status "+api}><i/>{api==="connected"?"API connected":api==="checking"?"Checking API":"API offline"}</span><button className="filter" onClick={logout}>Sign out</button></div></header>
+      <div className="page">
+        {active==="Leads"?<LeadsPage workspaceId={workspaceId}/>:active==="Sales pipeline"?<PipelinePage workspaceId={workspaceId}/>:active==="Team & access"?<TeamPage workspace={workspace} onWorkspaceCreated={createWorkspace} user={user}/>:<>
+          <section className="welcome"><div><p className="eyebrow">{today} <i/></p><h1>Your business,<br/> in focus.</h1><p className="muted">Here's what's happening across your workspace.</p></div><button className="primary" onClick={()=>setActive("Leads")}><span>＋</span> Add new lead</button></section>
+          <section className="metrics">{metrics.map(([label,value,change,icon])=><article className="metric" key={label}><div className="metric-label">{label}<i>{icon}</i></div><strong>{value}</strong><small><b>{change}</b> vs. previous period</small></article>)}</section>
+          <section className="middle">
+            <article className="panel pipeline"><div className="panel-head"><div><p className="eyebrow">REVENUE OVERVIEW</p><h2>Pipeline performance</h2></div><button className="filter" onClick={()=>setActive("Sales pipeline")}>Open pipeline →</button></div><div className="chart-total"><strong>$284,500</strong><b>↗ 12.8%</b><small>illustrative preview</small></div><div className="chart-area"><div className="y-labels"><span>$300k</span><span>$200k</span><span>$100k</span><span>$0</span></div><svg viewBox="0 0 680 190" preserveAspectRatio="none" role="img" aria-label="Illustrative pipeline trend"><defs><linearGradient id="fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#9a83ff" stopOpacity=".25"/><stop offset="100%" stopColor="#9a83ff" stopOpacity="0"/></linearGradient></defs>{[15,65,115,165].map(y=><line key={y} x1="0" x2="680" y1={y} y2={y} className="gridline"/>)}<path d="M0 142 C35 133 44 145 80 120 S132 110 160 120 S210 82 244 93 S291 105 326 74 S379 88 410 65 S455 74 490 49 S544 66 570 38 S630 52 680 17 L680 180 L0 180Z" fill="url(#fill)"/><path d="M0 142 C35 133 44 145 80 120 S132 110 160 120 S210 82 244 93 S291 105 326 74 S379 88 410 65 S455 74 490 49 S544 66 570 38 S630 52 680 17" className="trend"/><circle cx="680" cy="17" r="5" className="point"/></svg></div><div className="x-labels"><span>Nov 10</span><span>Nov 15</span><span>Nov 20</span><span>Nov 25</span><span>Nov 30</span><span>Dec 8</span></div><p className="demo-note">Illustrative preview data · live revenue metrics are being built on persisted opportunities</p></article>
+            <article className="panel activity"><div className="panel-head"><div><p className="eyebrow">WORKSPACE PULSE</p><h2>Recent activity</h2></div><button className="filter" onClick={()=>setActive("Reports")}>···</button></div><div className="activity-list">{activity.map(([initials,name,action,time,color])=><div className="activity-row" key={name}><b className={"initials "+color}>{initials}</b><span><p><strong>{name}</strong> {action}</p><small>{time}</small></span></div>)}</div><button className="text-link" onClick={()=>setActive("Leads")}>Manage leads →</button></article>
+          </section>
+          <section className="bottom"><article className="panel integrations"><div><p className="eyebrow">CONNECTED WORKSPACE</p><h2>Your tools. One system.</h2><p className="muted">Bring customer data and everyday workflows into one operating view.</p></div><div className="connectors"><div><b className="hub">●</b><span><strong>HubSpot</strong><small>CRM connection</small></span><em>Planned</em></div><div><b className="gmail">M</b><span><strong>Gmail</strong><small>Email workflows</small></span><em>Planned</em></div><div><b className="sheets">▦</b><span><strong>Google Sheets</strong><small>Reporting data</small></span><em>Planned</em></div></div></article><article className="panel automation"><b className="bolt">ϟ</b><div><p className="eyebrow">AUTOMATION ENGINE</p><h2>Make busywork disappear.</h2><p className="muted">Build connected workflows that keep your team moving. Automation controls are planned for a future release.</p><button className="text-link" onClick={()=>setActive("Automations")}>Explore automations →</button></div></article></section>
+          <footer><span>© 2026 KRYPTA</span><span>BUILD SMARTER. OPERATE BETTER.</span><span>LIVE CRM FOUNDATION · PREVIEW METRICS</span></footer>
         </>}
       </div>
     </main>
