@@ -16,7 +16,7 @@ async function apiFetch(path, options = {}) {
     if (token) headers.Authorization = `Bearer ${token}`;
     if (workspace) headers["X-Workspace-ID"] = workspace;
     if (options.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
-    return fetch(path, { ...options, headers, credentials: "same-origin" });
+    return fetch(path, { ...options, headers, credentials: "include" });
   };
   let response = await send();
   if (response.status === 401 && !path.includes("/auth/refresh") && !path.includes("/auth/login")) {
