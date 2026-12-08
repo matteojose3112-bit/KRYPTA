@@ -5,6 +5,12 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 ## [Unreleased]
 
 ### Added
+- Workspace-scoped dashboard summary endpoint with period filters and real CRM KPI aggregation.
+- Live overview UI for pipeline value by currency, open opportunities, lead counts, win rate, stage distribution, lead status and recent activity.
+- Dashboard loading, error, retry and empty states with responsive layout.
+- API tests for dashboard calculations, period validation and workspace isolation.
+
+### Added
 - HubSpot OAuth connection flow using HubSpot's date-versioned OAuth token endpoint.
 - Fernet encryption for HubSpot access and refresh tokens at rest.
 - Automatic HubSpot access-token refresh and connection status endpoint.

@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, sprint-1/real-dashboard]
 
 permissions:
   contents: read

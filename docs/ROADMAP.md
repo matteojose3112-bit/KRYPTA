@@ -25,6 +25,7 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [ ] Add token refresh/revocation, email verification and password reset.
 - [ ] Add login rate limiting, structured logging and security review.
 - [ ] Add browser end-to-end test coverage.
+- [x] Add dashboard API tests for persisted KPI calculations, date filters and workspace isolation.
 
 ## Phase 2 — CRM and revenue workflow
 **Status: Initial vertical slice complete**
@@ -47,8 +48,10 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [ ] Add Zapier-compatible inbound and outbound webhooks.
 
 ## Phase 4 — Insight and reporting
-- [ ] Define trusted KPI calculations and aggregation queries.
-- [ ] Build BI dashboards and date filters.
+- [x] Define trusted KPI calculations and workspace-scoped aggregation queries.
+- [x] Build the live workspace overview with 7-, 30-, 90-day and all-time filters.
+- [x] Display pipeline value by currency, stage distribution, lead status, win rate and recent activity.
+- [ ] Add deeper BI dashboards, conversion trends and cohort analysis.
 - [ ] Connect Google Sheets for controlled exports.
 - [ ] Add scheduled management reports and delivery history.
 
