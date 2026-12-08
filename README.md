@@ -4,41 +4,63 @@
 
 KRYPTA is an integrated business operations and revenue automation platform. It brings customer relationships, sales execution, communication workflows, and business intelligence into one workspace.
 
-> Status: Active development. Lead management is the first persisted workflow. Authentication, workspace isolation, and external integrations are not yet implemented.
+> **Status:** Active development. Account authentication, multi-workspace membership, workspace-scoped leads, lead activity history, and a sales pipeline are implemented. External provider integrations and production hardening remain in progress.
 
 ## Current functionality
-- React + Vite dashboard using JavaScript.
-- FastAPI API with health endpoint.
-- Lead CRUD API backed by SQLAlchemy.
-- Leads workspace with create, search, status filtering, status updates and deletion.
-- Alembic migration for the leads table.
-- Pytest coverage for API health and lead lifecycle behavior.
 
-The dashboard overview still contains explicitly labelled illustrative metrics. The Leads workspace reads and writes records in the configured database.
+- React + Vite dashboard using JavaScript (not TypeScript).
+- FastAPI API with health endpoint and versioned JSON routes.
+- Account registration and login with Argon2 password hashing.
+- Signed bearer access tokens and authenticated session bootstrap.
+- Multiple workspaces per user with workspace switching.
+- Workspace memberships and owner, admin, member, and viewer roles.
+- Workspace-scoped lead CRUD, search, filtering and assignment.
+- Lead audit history and workspace activity feed API.
+- Workspace-specific sales stages and deal CRUD.
+- Sales pipeline UI with stage movement, lead linking, deal owner, amount and expected close date.
+- Alembic migrations for leads, users, workspaces, memberships, stages, deals and activity.
+- Pytest API tests and GitHub Actions CI for migrations, tests and production web build.
+
+The dashboard overview still contains explicitly labelled illustrative metrics. Leads, team membership and deals use the configured database.
+
+## Platform modules
+
+| Module | Purpose | Planned capabilities |
+| --- | --- | --- |
+| Lead generation | Capture and qualify demand | Lead intake, enrichment hooks, source attribution |
+| Sales pipeline | Move opportunities forward | Deals, stages, ownership, activity history |
+| Email follow-ups | Consistent communication | Gmail connection, templates, sequences, send history |
+| Business intelligence | Understand performance | KPI dashboards, conversion trends, revenue analytics |
+| Customer support | Keep customer work visible | Requests, priorities, assignment and response tracking |
+| Quotes & proposals | Manage commercial proposals | Quotes, line items, status, expiry and follow-up |
+| Marketing analytics | Track campaign outcomes | Channels, spend, leads and attribution |
+| Management reports | Deliver operational visibility | Scheduled summaries, exports and KPI snapshots |
 
 ## Planned integrations
-- HubSpot: contacts, companies, deals and CRM activity.
-- Gmail: customer communication and follow-up workflows.
-- Zapier webhooks: event-driven connections to external tools.
-- Google Sheets: reporting exports and spreadsheet analysis.
+
+- **HubSpot:** contacts, companies, deals and CRM activity.
+- **Gmail:** customer communication and follow-up workflows.
+- **Zapier webhooks:** event-driven connections to external tools.
+- **Google Sheets:** reporting exports and spreadsheet analysis.
 
 ## Technology
+
 | Layer | Technology |
 | --- | --- |
 | Frontend | JavaScript, React, Vite |
 | Backend | Python, FastAPI |
+| Authentication | Argon2 password hashing, signed JWT bearer tokens |
 | ORM & migrations | SQLAlchemy 2, Alembic |
 | Database | PostgreSQL (SQLite for local quick-start and tests) |
 | Tests | Pytest |
 | CI/CD | GitHub Actions |
 | Deployment target | Render |
 
-**This repository intentionally uses JavaScript, not TypeScript.**
-
 ## Getting started
+
 Requirements: Node.js 20+ and Python 3.11+. PostgreSQL is recommended; SQLite is supported for a local quick-start.
 
-1. Copy `.env.example` to `.env`. For SQLite, set `DATABASE_URL=sqlite:///./krypta.db`. For PostgreSQL, use the connection string in `.env.example` and create the database first.
+1. Copy `.env.example` to `.env`. For SQLite, set `DATABASE_URL=sqlite:///./krypta.db`. For PostgreSQL, use the connection string in `.env.example` and create the database first. Set `JWT_SECRET` to a unique random secret (at least 32 characters) before deploying.
 2. Start the API and apply migrations:
 
 ```bash
@@ -51,7 +73,7 @@ alembic upgrade head
 uvicorn app.main:app --reload --port 8000
 ```
 
-API health: http://localhost:8000/api/v1/health
+API health: http://localhost:8000/api/v1/health  
 Interactive docs: http://localhost:8000/docs
 
 3. In another terminal, start the web client:
@@ -62,24 +84,41 @@ npm install
 npm run dev
 ```
 
-The Vite app runs at http://localhost:5173 and proxies `/api` to the local API.
+The Vite app runs at http://localhost:5173 and proxies `/api` to the local API. Register the first account from the app to create an owner account and its initial workspace.
 
 4. Run backend tests from `apps/api` with `pytest`.
 
 ## API overview
+
+All application routes are under `/api/v1`. Authenticated routes require `Authorization: Bearer <token>`. Workspace-aware routes accept an `X-Workspace-ID` header; absent that header, the workspace in the access token is used.
+
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
-| GET | `/api/v1/leads` | List leads; supports search, status, limit and offset |
-| POST | `/api/v1/leads` | Create a lead |
-| GET | `/api/v1/leads/{id}` | Retrieve a lead |
-| PATCH | `/api/v1/leads/{id}` | Update lead fields |
-| DELETE | `/api/v1/leads/{id}` | Delete a lead |
+| POST | `/auth/register` | Register user, create workspace and owner membership |
+| POST | `/auth/login` | Authenticate and issue access token |
+| GET | `/auth/me` | Current user |
+| POST | `/auth/select-workspace` | Issue token for another membership |
+| GET / POST | `/workspaces` | List or create workspaces |
+| GET / POST | `/workspaces/{id}/members` | List or add existing users |
+| PATCH / DELETE | `/workspaces/{id}/members/{user_id}` | Change role or remove member |
+| GET / POST | `/leads` | List/search/filter or create leads |
+| GET / PATCH / DELETE | `/leads/{id}` | Retrieve, update or delete a lead |
+| GET | `/activity` | Workspace activity feed |
+| GET | `/activity/leads/{id}` | Lead activity history |
+| GET | `/pipeline/stages` | Workspace pipeline stages |
+| GET / POST | `/deals` | List or create opportunities |
+| PATCH / DELETE | `/deals/{id}` | Update or delete an opportunity |
 
-Lead statuses: `new`, `contacted`, `qualified`, `disqualified`.
+Lead statuses: `new`, `contacted`, `qualified`, `disqualified`. Workspace roles: `owner`, `admin`, `member`, `viewer`. Viewers have read-only CRM access; members can edit CRM records; admins can manage team members; owners retain ownership controls.
 
-**Security note:** this is an early development API. Authentication and workspace-level authorization are not implemented yet. Do not expose it to untrusted users or use it for sensitive production data until those controls ship.
+## Security and production readiness
+
+KRYPTA now enforces workspace membership on CRM reads and writes, validates cross-workspace references, and hashes passwords with Argon2. The browser keeps its bearer token in session storage.
+
+This is still an early-stage application, not a production security certification. Before handling sensitive customer data or exposing the service publicly, complete rate limiting and abuse controls, email verification, password reset, token revocation/refresh, security review, backup/restore drills, and end-to-end tests. Use HTTPS and a unique `JWT_SECRET` of at least 32 characters. Workspace member addition currently supports users who have already registered.
 
 ## Engineering principles
+
 1. Real workflows over decorative dashboards.
 2. Modular monolith first; split services only when justified.
 3. Provider secrets stay on the server and out of logs.
@@ -88,9 +127,11 @@ Lead statuses: `new`, `contacted`, `qualified`, `disqualified`.
 6. KRYPTA is independent. No other repository is being replaced or deleted.
 
 ## Documentation
+
 - [Architecture](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Changelog](CHANGELOG.md)
 
 ## License
+
 MIT. See [LICENSE](LICENSE).
