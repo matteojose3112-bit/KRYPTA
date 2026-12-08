@@ -1,6 +1,7 @@
 import uuid
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from datetime import datetime
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.db.session import get_db
@@ -13,6 +14,7 @@ router = APIRouter(prefix="/activity", tags=["activity"])
 
 
 class ActivityRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     actor_user_id: uuid.UUID | None
     entity_type: str
@@ -20,7 +22,7 @@ class ActivityRead(BaseModel):
     action: str
     summary: str
     details: dict | None
-    created_at: object
+    created_at: datetime
 
 
 @router.get("/leads/{lead_id}", response_model=list[ActivityRead])
@@ -35,7 +37,7 @@ def lead_activity(lead_id: uuid.UUID, membership: Membership = Depends(get_curre
 
 
 @router.get("", response_model=list[ActivityRead])
-def workspace_activity(limit: int = 50, membership: Membership = Depends(get_current_membership),
-                       db: Session = Depends(get_db)):
+def workspace_activity(limit: int = Query(default=50, ge=1, le=100),
+                       membership: Membership = Depends(get_current_membership), db: Session = Depends(get_db)):
     return list(db.scalars(select(Activity).where(Activity.workspace_id == membership.workspace_id)
-                           .order_by(Activity.created_at.desc()).limit(min(max(limit, 1), 100))).all())
+                           .order_by(Activity.created_at.desc()).limit(limit)).all())
