@@ -17,7 +17,6 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 - Live overview UI for pipeline value by currency, open opportunities, lead counts, win rate, stage distribution, lead status and recent activity.
 - Dashboard loading, error, retry and empty states with responsive layout.
 - API tests for dashboard calculations, period validation and workspace isolation.
-
 - HubSpot OAuth connection flow using HubSpot's date-versioned OAuth token endpoint.
 - Fernet encryption for HubSpot access and refresh tokens at rest.
 - Automatic HubSpot access-token refresh and connection status endpoint.
@@ -38,9 +37,9 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 - API tests for auth, roles, workspace isolation, lead history and deal lifecycle.
 
 ### Changed
+- Replaced the illustrative dashboard with workspace-scoped live CRM metrics and date filters.
+- Updated README, architecture and roadmap to reflect the delivered dashboard and authentication/security foundation.
 - API version updated to 0.4.0.
-- Dashboard now bootstraps an authenticated workspace and supports workspace switching.
-- README, architecture and roadmap updated for the first secure CRM/revenue workflow.
 
 ### Security notes
 - Short-lived access tokens are held in browser session storage; rotating refresh credentials are HttpOnly cookies and are stored only as hashes in the database.
