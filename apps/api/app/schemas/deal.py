@@ -2,7 +2,6 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field
-from app.schemas.lead import LeadStatus
 
 
 class StageRead(BaseModel):
@@ -26,10 +25,10 @@ class DealCreate(BaseModel):
 
 
 class DealUpdate(BaseModel):
-    title: str | None = Field(default=None, min_length=2, max_length=180)
-    amount: Decimal | None = Field(default=None, ge=0, le=999999999999)
-    currency: str | None = Field(default=None, min_length=3, max_length=3, pattern="^[A-Z]{3}$")
-    stage_id: uuid.UUID | None = None
+    title: str = Field(default=None, min_length=2, max_length=180)
+    amount: Decimal = Field(default=None, ge=0, le=999999999999)
+    currency: str = Field(default=None, min_length=3, max_length=3, pattern="^[A-Z]{3}$")
+    stage_id: uuid.UUID = Field(default=None)
     lead_id: uuid.UUID | None = None
     owner_user_id: uuid.UUID | None = None
     expected_close_date: date | None = None
