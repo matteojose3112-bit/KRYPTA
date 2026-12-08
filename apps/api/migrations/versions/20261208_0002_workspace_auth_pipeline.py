@@ -47,21 +47,36 @@ def upgrade() -> None:
     count = bind.execute(sa.text("SELECT COUNT(*) FROM leads")).scalar_one()
     if count:
         legacy_user_id, legacy_workspace_id = uuid.uuid4(), uuid.uuid4()
-        bind.execute(sa.text(
-            "INSERT INTO users (id,email,full_name,password_hash,is_active) "
-            "VALUES (:id,:email,:name,:password_hash,:active)"
-        ), {"id": str(legacy_user_id), "email": "legacy-import@krypta.invalid",
-            "name": "Legacy import", "password_hash": "disabled-no-login", "active": False})
-        bind.execute(sa.text(
-            "INSERT INTO workspaces (id,name,slug) VALUES (:id,:name,:slug)"
-        ), {"id": str(legacy_workspace_id), "name": "Legacy imported leads", "slug": "legacy-import"})
-        bind.execute(sa.text(
-            "INSERT INTO memberships (id,user_id,workspace_id,role) VALUES (:id,:user_id,:workspace_id,:role)"
-        ), {"id": str(uuid.uuid4()), "user_id": str(legacy_user_id),
-            "workspace_id": str(legacy_workspace_id), "role": "owner"})
-        bind.execute(sa.text(
-            "UPDATE leads SET workspace_id=:workspace_id, created_by_user_id=:user_id"
-        ), {"workspace_id": str(legacy_workspace_id), "user_id": str(legacy_user_id)})
+        users_table = sa.table(
+            "users", sa.column("id", sa.Uuid()), sa.column("email", sa.String()),
+            sa.column("full_name", sa.String()), sa.column("password_hash", sa.String()),
+            sa.column("is_active", sa.Boolean()),
+        )
+        workspaces_table = sa.table(
+            "workspaces", sa.column("id", sa.Uuid()), sa.column("name", sa.String()),
+            sa.column("slug", sa.String()),
+        )
+        memberships_table = sa.table(
+            "memberships", sa.column("id", sa.Uuid()), sa.column("user_id", sa.Uuid()),
+            sa.column("workspace_id", sa.Uuid()), sa.column("role", sa.String()),
+        )
+        leads_table = sa.table(
+            "leads", sa.column("workspace_id", sa.Uuid()),
+            sa.column("created_by_user_id", sa.Uuid()),
+        )
+        bind.execute(users_table.insert().values(
+            id=legacy_user_id, email="legacy-import@krypta.invalid",
+            full_name="Legacy import", password_hash="disabled-no-login", is_active=False,
+        ))
+        bind.execute(workspaces_table.insert().values(
+            id=legacy_workspace_id, name="Legacy imported leads", slug="legacy-import",
+        ))
+        bind.execute(memberships_table.insert().values(
+            id=uuid.uuid4(), user_id=legacy_user_id, workspace_id=legacy_workspace_id, role="owner",
+        ))
+        bind.execute(leads_table.update().values(
+            workspace_id=legacy_workspace_id, created_by_user_id=legacy_user_id,
+        ))
 
     with op.batch_alter_table("leads") as batch:
         batch.alter_column("workspace_id", existing_type=sa.Uuid(), nullable=False)
@@ -86,13 +101,18 @@ def upgrade() -> None:
     stage_names = [("Qualification",0,10,False,False),("Discovery",1,25,False,False),
                    ("Proposal",2,60,False,False),("Negotiation",3,85,False,False),
                    ("Won",4,100,True,False),("Lost",5,0,False,True)]
+    stages_table = sa.table(
+        "pipeline_stages", sa.column("id", sa.Uuid()), sa.column("workspace_id", sa.Uuid()),
+        sa.column("name", sa.String()), sa.column("position", sa.Integer()),
+        sa.column("probability", sa.Integer()), sa.column("is_won", sa.Boolean()),
+        sa.column("is_lost", sa.Boolean()),
+    )
     for (workspace_id,) in workspaces:
         for name, position, probability, won, lost in stage_names:
-            bind.execute(sa.text(
-                "INSERT INTO pipeline_stages (id,workspace_id,name,position,probability,is_won,is_lost) "
-                "VALUES (:id,:workspace_id,:name,:position,:probability,:won,:lost)"
-            ), {"id": str(uuid.uuid4()), "workspace_id": str(workspace_id), "name": name,
-                "position": position, "probability": probability, "won": won, "lost": lost})
+            bind.execute(stages_table.insert().values(
+                id=uuid.uuid4(), workspace_id=workspace_id, name=name, position=position,
+                probability=probability, is_won=won, is_lost=lost,
+            ))
 
     op.create_table(
         "deals",
