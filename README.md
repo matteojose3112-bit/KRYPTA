@@ -1,70 +1,57 @@
 # KRYPTA
 
-<p align="center"><strong>BUSINESS OPERATIONS PLATFORM</strong><br/><em>Build smarter. Operate better.</em></p>
+**BUSINESS OPERATIONS PLATFORM** — Build smarter. Operate better.
 
-KRYPTA is an integrated business operations and revenue automation platform. It brings customer relationships, sales execution, communication workflows, and business intelligence into one coherent workspace.
+KRYPTA is an integrated business operations and revenue automation platform. It brings customer relationships, sales execution, communication workflows, and business intelligence into one workspace.
 
-> **Status:** Foundation in active development. Integrations and production workflows are planned; they are not represented as live until implemented and tested.
+> Status: Active development. Lead management is the first persisted workflow. Authentication, workspace isolation, and external integrations are not yet implemented.
 
-## Product vision
+## Current functionality
+- React + Vite dashboard using JavaScript.
+- FastAPI API with health endpoint.
+- Lead CRUD API backed by SQLAlchemy.
+- Leads workspace with create, search, status filtering, status updates and deletion.
+- Alembic migration for the leads table.
+- Pytest coverage for API health and lead lifecycle behavior.
 
-Small teams often run their business across disconnected tools. KRYPTA connects those systems, reduces repetitive work, and makes operational performance easier to understand.
-
-## Platform modules
-
-| Module | Purpose | Planned capabilities |
-| --- | --- | --- |
-| Lead generation | Capture and qualify demand | Lead intake, enrichment hooks, source attribution |
-| Sales pipeline | Move opportunities forward | Deals, stages, ownership, activity history |
-| Email follow-ups | Consistent communication | Gmail connection, templates, sequences, send history |
-| Business intelligence | Understand performance | KPI dashboards, conversion trends, revenue analytics |
-| Customer support | Keep customer work visible | Requests, priorities, assignment and response tracking |
-| Quotes & proposals | Manage commercial proposals | Quotes, line items, status, expiry and follow-up |
-| Marketing analytics | Track campaign outcomes | Channels, spend, leads and attribution |
-| Management reports | Deliver operational visibility | Scheduled summaries, exports and KPI snapshots |
+The dashboard overview still contains explicitly labelled illustrative metrics. The Leads workspace reads and writes records in the configured database.
 
 ## Planned integrations
-
-- **HubSpot:** contacts, companies, deals and CRM activity.
-- **Gmail:** customer communication and follow-up workflows.
-- **Zapier webhooks:** event-driven connections to external tools.
-- **Google Sheets:** reporting exports and spreadsheet analysis.
-
-Each integration will include secure credential handling, connection state, sync history, actionable errors and safe retries. Demo mode will be clearly distinguished from live connected data.
+- HubSpot: contacts, companies, deals and CRM activity.
+- Gmail: customer communication and follow-up workflows.
+- Zapier webhooks: event-driven connections to external tools.
+- Google Sheets: reporting exports and spreadsheet analysis.
 
 ## Technology
-
 | Layer | Technology |
 | --- | --- |
 | Frontend | JavaScript, React, Vite |
-| UI | HTML5, CSS3, Tailwind CSS as the component system develops |
 | Backend | Python, FastAPI |
-| Data | PostgreSQL, SQL |
-| Tests | Pytest, Vitest, Playwright |
-| Automation | Python services and scheduled jobs |
-| Configuration | Environment variables, YAML and JSON |
+| ORM & migrations | SQLAlchemy 2, Alembic |
+| Database | PostgreSQL (SQLite for local quick-start and tests) |
+| Tests | Pytest |
 | CI/CD | GitHub Actions |
 | Deployment target | Render |
 
 **This repository intentionally uses JavaScript, not TypeScript.**
 
 ## Getting started
+Requirements: Node.js 20+ and Python 3.11+. PostgreSQL is recommended; SQLite is supported for a local quick-start.
 
-Requirements: Node.js 20+ and Python 3.11+. PostgreSQL will be required when persistence is introduced.
-
-1. Copy `.env.example` to `.env`; never commit real credentials.
-2. Start the API:
+1. Copy `.env.example` to `.env`. For SQLite, set `DATABASE_URL=sqlite:///./krypta.db`. For PostgreSQL, use the connection string in `.env.example` and create the database first.
+2. Start the API and apply migrations:
 
 ```bash
 cd apps/api
 python -m venv .venv
-# Windows: .venv\\Scripts\\activate
+# Windows: .venv\Scripts\activate
 # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
+alembic upgrade head
 uvicorn app.main:app --reload --port 8000
 ```
 
-API health: http://localhost:8000/api/v1/health  
+API health: http://localhost:8000/api/v1/health
 Interactive docs: http://localhost:8000/docs
 
 3. In another terminal, start the web client:
@@ -77,15 +64,22 @@ npm run dev
 
 The Vite app runs at http://localhost:5173 and proxies `/api` to the local API.
 
-4. Run backend tests:
+4. Run backend tests from `apps/api` with `pytest`.
 
-```bash
-cd apps/api
-pytest
-```
+## API overview
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | `/api/v1/leads` | List leads; supports search, status, limit and offset |
+| POST | `/api/v1/leads` | Create a lead |
+| GET | `/api/v1/leads/{id}` | Retrieve a lead |
+| PATCH | `/api/v1/leads/{id}` | Update lead fields |
+| DELETE | `/api/v1/leads/{id}` | Delete a lead |
+
+Lead statuses: `new`, `contacted`, `qualified`, `disqualified`.
+
+**Security note:** this is an early development API. Authentication and workspace-level authorization are not implemented yet. Do not expose it to untrusted users or use it for sensitive production data until those controls ship.
 
 ## Engineering principles
-
 1. Real workflows over decorative dashboards.
 2. Modular monolith first; split services only when justified.
 3. Provider secrets stay on the server and out of logs.
@@ -94,11 +88,9 @@ pytest
 6. KRYPTA is independent. No other repository is being replaced or deleted.
 
 ## Documentation
-
 - [Architecture](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Changelog](CHANGELOG.md)
 
 ## License
-
 MIT. See [LICENSE](LICENSE).
