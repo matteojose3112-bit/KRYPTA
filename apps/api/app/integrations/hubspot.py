@@ -60,8 +60,11 @@ def authorization_url(user_id: uuid.UUID, workspace_id: uuid.UUID) -> str:
 
 
 def _token_request(data: dict) -> dict:
-    response = httpx.post(HUBSPOT_TOKEN_URL, data=data,
-                          headers={"Content-Type": "application/x-www-form-urlencoded"}, timeout=25)
+    try:
+        response = httpx.post(HUBSPOT_TOKEN_URL, data=data,
+                              headers={"Content-Type": "application/x-www-form-urlencoded"}, timeout=25)
+    except httpx.RequestError as exc:
+        raise HubSpotError("Could not reach HubSpot OAuth. Retry after checking network connectivity.") from exc
     if response.is_error:
         raise HubSpotError("HubSpot token exchange failed. Check app credentials, redirect URI and requested scopes.")
     return response.json()
@@ -82,7 +85,8 @@ def save_oauth_tokens(db: Session, workspace_id: uuid.UUID, code: str) -> HubSpo
     connection.access_token_encrypted = encrypt_token(tokens["access_token"])
     connection.refresh_token_encrypted = encrypt_token(tokens["refresh_token"])
     connection.expires_at = datetime.now(timezone.utc) + timedelta(seconds=int(tokens.get("expires_in", 1800)))
-    connection.scopes = " ".join(tokens.get("scopes", []))
+    returned_scopes = tokens.get("scopes", [])
+    connection.scopes = " ".join(returned_scopes) if isinstance(returned_scopes, list) else str(returned_scopes)
     connection.status = "connected"
     db.commit()
     db.refresh(connection)
@@ -95,16 +99,22 @@ def get_access_token(db: Session, connection: HubSpotConnection) -> str:
         expires = expires.replace(tzinfo=timezone.utc)
     if expires <= datetime.now(timezone.utc) + timedelta(minutes=3):
         refresh_token = decrypt_token(connection.refresh_token_encrypted)
-        tokens = _token_request({
-            "grant_type": "refresh_token", "client_id": settings.hubspot_client_id,
-            "client_secret": settings.hubspot_client_secret, "refresh_token": refresh_token,
-        })
+        try:
+            tokens = _token_request({
+                "grant_type": "refresh_token", "client_id": settings.hubspot_client_id,
+                "client_secret": settings.hubspot_client_secret, "refresh_token": refresh_token,
+            })
+        except HubSpotError:
+            connection.status = "reauthorization_required"
+            db.commit()
+            raise
         connection.access_token_encrypted = encrypt_token(tokens["access_token"])
         if tokens.get("refresh_token"):
             connection.refresh_token_encrypted = encrypt_token(tokens["refresh_token"])
         connection.expires_at = datetime.now(timezone.utc) + timedelta(seconds=int(tokens.get("expires_in", 1800)))
         if tokens.get("scopes"):
-            connection.scopes = " ".join(tokens["scopes"])
+            returned_scopes = tokens["scopes"]
+            connection.scopes = " ".join(returned_scopes) if isinstance(returned_scopes, list) else str(returned_scopes)
         db.commit()
     return decrypt_token(connection.access_token_encrypted)
 
@@ -158,11 +168,14 @@ def _upsert_contacts(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, 
             lead.first_name = (props.get("firstname") or lead.first_name)[:80]
             lead.last_name = (props.get("lastname") or lead.last_name)[:80]
             lead.email = email
-            lead.company = props.get("company") or lead.company
+            lead.company = (props.get("company") or lead.company)
+            if lead.company:
+                lead.company = lead.company[:160]
         if mapping is None:
             mapping = HubSpotObjectMap(workspace_id=workspace_id, object_type="contact",
                 remote_id=str(record["id"]), local_id=lead.id)
             db.add(mapping)
+        mapping.local_id = lead.id
         mapping.remote_updated_at = props.get("hs_lastmodifieddate")
         mapping.synced_at = datetime.now(timezone.utc)
         imported += 1
@@ -171,7 +184,7 @@ def _upsert_contacts(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, 
 
 def _upsert_deals(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, token: str) -> tuple[int, int]:
     from app.models.pipeline_stage import PipelineStage
-    records = _pages("/crm/v3/objects/deals", token, "dealname,amount,dealstage,closedate,currency,hs_lastmodifieddate")
+    records = _pages("/crm/v3/objects/deals", token, "dealname,amount,dealstage,closedate,deal_currency_code,hs_lastmodifieddate")
     pipeline = _hubspot_get("/crm/v3/pipelines/deals", token)
     remote_stages = {}
     for pipe in pipeline.get("results", []):
@@ -196,9 +209,14 @@ def _upsert_deals(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, tok
         remote_stage = remote_stages.get(str(props.get("dealstage")), {})
         label = remote_stage.get("label", "").lower()
         probability = float(remote_stage.get("probability") or 0)
+        probability_pct = probability * 100 if 0 <= probability <= 1 else probability
         target_name = next((s.name for s in local_stages if s.name.lower() in label or label in s.name.lower()), None)
-        if not target_name and remote_stage.get("closed"):
-            target_name = "Won" if probability >= 100 else "Lost"
+        closed_value = remote_stage.get("closed", False)
+        is_closed = closed_value is True or str(closed_value).lower() == "true"
+        if not target_name and is_closed:
+            target_name = "Won" if probability_pct >= 99.9 else "Lost"
+        if not target_name:
+            target_name = "Qualification" if probability_pct < 25 else "Discovery" if probability_pct < 55 else "Proposal" if probability_pct < 85 else "Negotiation"
         target = next((s for s in local_stages if s.name == target_name), None)
         if target is None:
             target = next((s for s in local_stages if s.position == 0), None)
@@ -221,7 +239,7 @@ def _upsert_deals(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, tok
                     close_date = date.fromisoformat(raw_date[:10])
                 except ValueError:
                     close_date = None
-        currency = (props.get("currency") or "USD").upper()
+        currency = (props.get("deal_currency_code") or "USD").upper()
         if len(currency) != 3:
             currency = "USD"
         if deal is None:
@@ -237,6 +255,7 @@ def _upsert_deals(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, tok
             mapping = HubSpotObjectMap(workspace_id=workspace_id, object_type="deal",
                 remote_id=str(record["id"]), local_id=deal.id)
             db.add(mapping)
+        mapping.local_id = deal.id
         mapping.remote_updated_at = props.get("hs_lastmodifieddate")
         mapping.synced_at = datetime.now(timezone.utc)
         imported += 1
