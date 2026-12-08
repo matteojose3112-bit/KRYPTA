@@ -94,3 +94,11 @@ def test_invalid_email_is_rejected(client):
 def test_invalid_status_is_rejected(client):
     response = client.post("/api/v1/leads", json=payload(status="won"))
     assert response.status_code == 422
+
+
+def test_null_required_fields_are_rejected_on_update(client):
+    created = client.post("/api/v1/leads", json=payload()).json()
+    response = client.patch(f"/api/v1/leads/{created['id']}", json={"status": None})
+    assert response.status_code == 422
+    response = client.patch(f"/api/v1/leads/{created['id']}", json={"first_name": None})
+    assert response.status_code == 422
