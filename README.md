@@ -154,7 +154,8 @@ All application routes are under `/api/v1`. Authenticated routes require `Author
 | POST | `/automations/runs/{id}/retry` | Requeue a failed execution |
 | GET | `/automations/queue` | Inspect queued and dead-letter jobs (owner/admin) |
 | POST | `/automations/queue/{id}/retry` | Retry a dead-letter job (owner/admin) |
-| GET | `/integrations/gmail/status` | Read workspace Gmail connection status |\n| GET | `/integrations/gmail/connect` | Start Google OAuth authorization (owner/admin) |\n| GET | `/integrations/gmail/callback` | Google OAuth redirect callback |\n| POST | `/integrations/gmail/send` | Send a plain-text email from the connected workspace inbox |\n| DELETE | `/integrations/gmail/disconnect` | Remove stored Gmail credentials (owner/admin) |\n| GET | `/integrations/hubspot/status` | Read workspace connection status |
+| GET | `/integrations/gmail/status` | Read workspace Gmail connection status |\n| GET | `/integrations/gmail/connect` | Start Google OAuth authorization (owner/admin) |\n| GET | `/integrations/gmail/callback` | Google OAuth redirect callback |\n| POST | `/integrations/gmail/send` | Send a plain-text email from the connected workspace inbox |
+| GET | `/integrations/gmail/history` | Read recent workspace send outcomes (without message bodies) |\n| DELETE | `/integrations/gmail/disconnect` | Remove stored Gmail credentials (owner/admin) |\n| GET | `/integrations/hubspot/status` | Read workspace connection status |
 | GET | `/integrations/hubspot/connect` | Create OAuth authorization URL (owner/admin) |
 | GET | `/integrations/hubspot/callback` | OAuth redirect callback |
 | POST | `/integrations/hubspot/sync` | Import contacts and deals (owner/admin) |
