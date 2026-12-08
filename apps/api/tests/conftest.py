@@ -34,6 +34,7 @@ def client():
             "X-Workspace-ID": auth["active_workspace_id"],
         })
         test_client.owner = auth
+        test_client.db_session_factory = TestingSession
         yield test_client
     app.dependency_overrides.clear()
     Base.metadata.drop_all(bind=engine)
