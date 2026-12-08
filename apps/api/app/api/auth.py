@@ -20,8 +20,8 @@ from app.models.membership import Membership
 from app.models.pipeline_stage import PipelineStage
 from app.models.user import User
 from app.models.workspace import Workspace
-from app.schemas.auth import (AuthResponse, LoginRequest, RegisterRequest, SelectWorkspaceRequest,
-                              UserSummary, WorkspaceSummary)
+from app.schemas.auth import (AuthResponse, EmailRequest, LoginRequest, RegisterRequest, ResetPasswordRequest,
+                              SelectWorkspaceRequest, TokenRequest, UserSummary, WorkspaceSummary)
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 DEFAULT_STAGES = [
@@ -232,8 +232,13 @@ def refresh(response: Response, krypta_refresh: str | None = Cookie(default=None
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout(response: Response, credentials: str | None = None,
+def logout(response: Response, krypta_refresh: str | None = Cookie(default=None, alias=REFRESH_COOKIE),
            db: Session = Depends(get_db)) -> Response:
+    if krypta_refresh:
+        session = db.scalar(select(AuthSession).where(AuthSession.refresh_token_hash == _digest(krypta_refresh)))
+        if session and session.revoked_at is None:
+            session.revoked_at = _now()
+            db.commit()
     _clear_refresh_cookie(response)
     return response
 
@@ -241,7 +246,6 @@ def logout(response: Response, credentials: str | None = None,
 @router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT)
 def logout_all(response: Response, user: User = Depends(get_current_user),
                db: Session = Depends(get_db)) -> Response:
-    db.execute(select(AuthSession).where(AuthSession.user_id == user.id))
     sessions = db.scalars(select(AuthSession).where(AuthSession.user_id == user.id,
                                                      AuthSession.revoked_at.is_(None))).all()
     now = _now()
@@ -253,14 +257,20 @@ def logout_all(response: Response, user: User = Depends(get_current_user),
 
 
 @router.get("/sessions")
-def list_sessions(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> list[dict]:
+def list_sessions(user: User = Depends(get_current_user),
+                 credentials=Depends(__import__("app.deps.auth", fromlist=["bearer"]).bearer),
+                 db: Session = Depends(get_db)) -> list[dict]:
+    try:
+        current_id = decode_access_token(credentials.credentials)["sid"]
+    except Exception:
+        current_id = None
     rows = db.scalars(select(AuthSession).where(AuthSession.user_id == user.id,
                                                 AuthSession.revoked_at.is_(None),
                                                 AuthSession.expires_at > _now())
                       .order_by(AuthSession.created_at.desc())).all()
     return [{"id": str(row.id), "created_at": row.created_at.isoformat(),
              "last_used_at": row.last_used_at.isoformat() if row.last_used_at else None,
-             "current": False} for row in rows]
+             "current": str(row.id) == current_id} for row in rows]
 
 
 @router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -271,8 +281,8 @@ def revoke_session(session_id: uuid.UUID, response: Response, user: User = Depen
 
 
 @router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
-def forgot_password(payload: dict, db: Session = Depends(get_db)) -> dict:
-    email = str(payload.get("email", "")).strip().lower()
+def forgot_password(payload: EmailRequest, db: Session = Depends(get_db)) -> dict:
+    email = str(payload.email).strip().lower()
     user = db.scalar(select(User).where(User.email == email)) if email else None
     if user and user.is_active:
         raw = _issue_action_token(db, user, "password_reset", timedelta(minutes=30))
@@ -285,9 +295,9 @@ def forgot_password(payload: dict, db: Session = Depends(get_db)) -> dict:
 
 
 @router.post("/reset-password")
-def reset_password(payload: dict, response: Response, db: Session = Depends(get_db)) -> dict:
-    raw = str(payload.get("token", ""))
-    password = str(payload.get("new_password", ""))
+def reset_password(payload: ResetPasswordRequest, response: Response, db: Session = Depends(get_db)) -> dict:
+    raw = payload.token
+    password = payload.new_password
     if len(password) < 10 or len(password) > 128:
         raise HTTPException(status_code=422, detail="Password must be between 10 and 128 characters")
     token = db.scalar(select(AuthToken).where(AuthToken.token_hash == _digest(raw),
@@ -309,8 +319,8 @@ def reset_password(payload: dict, response: Response, db: Session = Depends(get_
 
 
 @router.post("/verify-email")
-def verify_email(payload: dict, db: Session = Depends(get_db)) -> dict:
-    raw = str(payload.get("token", ""))
+def verify_email(payload: TokenRequest, db: Session = Depends(get_db)) -> dict:
+    raw = payload.token
     token = db.scalar(select(AuthToken).where(AuthToken.token_hash == _digest(raw),
                                               AuthToken.purpose == "email_verification",
                                               AuthToken.used_at.is_(None)))
@@ -326,8 +336,8 @@ def verify_email(payload: dict, db: Session = Depends(get_db)) -> dict:
 
 
 @router.post("/resend-verification", status_code=status.HTTP_202_ACCEPTED)
-def resend_verification(payload: dict, db: Session = Depends(get_db)) -> dict:
-    email = str(payload.get("email", "")).strip().lower()
+def resend_verification(payload: EmailRequest, db: Session = Depends(get_db)) -> dict:
+    email = str(payload.email).strip().lower()
     user = db.scalar(select(User).where(User.email == email)) if email else None
     if user and user.is_active and not user.email_verified:
         raw = _issue_action_token(db, user, "email_verification", timedelta(hours=24))
@@ -346,10 +356,19 @@ def me(user: User = Depends(get_current_user)) -> UserSummary:
 
 @router.post("/select-workspace", response_model=AuthResponse)
 def select_workspace(payload: SelectWorkspaceRequest, response: Response,
-                     user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> AuthResponse:
+                     user: User = Depends(get_current_user),
+                     credentials=Depends(__import__("app.deps.auth", fromlist=["bearer"]).bearer),
+                     db: Session = Depends(get_db)) -> AuthResponse:
     membership = db.scalar(select(Membership).where(
         Membership.user_id == user.id, Membership.workspace_id == payload.workspace_id))
     if membership is None:
         raise HTTPException(status_code=403, detail="You do not belong to this workspace")
     # Workspace changes invalidate the previous refresh session and issue a new workspace-bound one.
-    return _create_session(db, user, payload.workspace_id, response)
+    try:
+        old_session_id = uuid.UUID(decode_access_token(credentials.credentials)["sid"])
+        _revoke_session(db, old_session_id, user.id)
+    except Exception:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    result = _create_session(db, user, payload.workspace_id, response)
+    db.commit()
+    return result
