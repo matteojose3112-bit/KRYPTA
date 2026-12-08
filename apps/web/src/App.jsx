@@ -252,6 +252,66 @@ function TeamPage({ workspace, onWorkspaceCreated, user }) {
   </section>;
 }
 
+
+function HubSpotPage({ workspaceId, role }) {
+  const [info,setInfo]=useState(null);
+  const [runs,setRuns]=useState([]);
+  const [loading,setLoading]=useState(true);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [message,setMessage]=useState("");
+  const canManage=role==="owner"||role==="admin";
+  async function load(){
+    setLoading(true);setError("");
+    try{
+      const [s,r]=await Promise.all([apiFetch("/api/v1/integrations/hubspot/status"),apiFetch("/api/v1/integrations/hubspot/sync-runs")]);
+      if(!s.ok)await responseError(s,"Unable to load integration status.");
+      setInfo(await s.json());if(r.ok)setRuns(await r.json());
+    }catch(err){setError(err.message);}finally{setLoading(false);}
+  }
+  useEffect(()=>{
+    load();
+    const params=new URLSearchParams(window.location.search);
+    if(params.get("integration")==="hubspot"){
+      setMessage(params.get("status")==="connected"?"HubSpot connected successfully.":params.get("status")==="denied"?"HubSpot authorization was cancelled.":"HubSpot could not complete authorization. Check app settings and try again.");
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  },[workspaceId]);
+  async function connect(){
+    setBusy(true);setError("");
+    try{const r=await apiFetch("/api/v1/integrations/hubspot/connect");if(!r.ok)await responseError(r,"Unable to start HubSpot authorization.");const data=await r.json();window.location.assign(data.authorization_url);}
+    catch(err){setError(err.message);setBusy(false);}
+  }
+  async function sync(){
+    setBusy(true);setError("");setMessage("");
+    try{const r=await apiFetch("/api/v1/integrations/hubspot/sync",{method:"POST"});if(!r.ok)await responseError(r,"HubSpot sync failed.");const result=await r.json();setMessage(`Sync complete: ${result.contacts_imported} contacts and ${result.deals_imported} deals imported; ${result.skipped} skipped.`);await load();}
+    catch(err){setError(err.message);await load();}
+    finally{setBusy(false);}
+  }
+  async function disconnect(){
+    if(!window.confirm("Disconnect HubSpot from this workspace?"))return;
+    setBusy(true);setError("");
+    try{const r=await apiFetch("/api/v1/integrations/hubspot/disconnect",{method:"DELETE"});if(!r.ok)await responseError(r,"Unable to disconnect HubSpot.");setMessage("HubSpot disconnected. Local CRM records are kept.");await load();}
+    catch(err){setError(err.message);}finally{setBusy(false);}
+  }
+  return <section className="integration-page">
+    <div className="leads-heading"><div><p className="eyebrow">CONNECTED WORKSPACE</p><h1>Integrations</h1><p className="muted">Connect the systems your team already uses.</p></div></div>
+    {error&&<div className="leads-error">{error}</div>}{message&&<p className="success-note">{message}</p>}
+    <article className="panel integration-detail">
+      <div className="integration-brand"><b className="hub">●</b><div><h2>HubSpot CRM</h2><p className="muted">Contacts and sales opportunities</p></div><span className={info?.connected?"connection-pill connected":"connection-pill"}>{loading?"Checking…":info?.connected?"Connected":"Not connected"}</span></div>
+      <p className="integration-description">Authorize KRYPTA to import HubSpot contacts into Leads and HubSpot deals into your sales pipeline. Access tokens are encrypted before being stored in the database and refreshed automatically when they are close to expiry.</p>
+      {info?.connected&&<div className="integration-meta"><div><small>HUBSPOT PORTAL</small><strong>{info.portal_id||"Connected account"}</strong></div><div><small>LAST SYNC</small><strong>{info.last_sync_at?new Date(info.last_sync_at).toLocaleString():"Not synced yet"}</strong></div><div><small>GRANTED SCOPES</small><strong>{info.scopes.length} permissions</strong></div></div>}
+      {!info?.configured&&<div className="setup-hint"><b>Setup required</b><span>Add HUBSPOT_CLIENT_ID, HUBSPOT_CLIENT_SECRET, HUBSPOT_REDIRECT_URI and HUBSPOT_TOKEN_ENCRYPTION_KEY to the API environment, then register the exact redirect URL in your HubSpot app.</span></div>}
+      <div className="integration-actions">{info?.connected?<><button className="primary" onClick={sync} disabled={busy||!canManage}>{busy?"Working…":"↻ Sync contacts & deals"}</button><button className="filter" onClick={disconnect} disabled={busy||!canManage}>Disconnect</button></>:<button className="primary" onClick={connect} disabled={busy||loading||!info?.configured||!canManage}>{busy?"Starting…":"Connect HubSpot →"}</button>}</div>
+      {!canManage&&<p className="muted">Only workspace owners and admins can connect, sync or disconnect provider integrations.</p>}
+      <p className="demo-note">Initial sync is HubSpot → KRYPTA. It imports contacts and deals; it does not push KRYPTA edits back into HubSpot.</p>
+    </article>
+    <article className="panel sync-history"><div className="panel-head"><div><p className="eyebrow">SYNC HISTORY</p><h2>Recent synchronization runs</h2></div><button className="filter" onClick={load}>Refresh</button></div>
+      {runs.length===0?<p className="muted">No synchronization runs yet.</p>:<div className="sync-runs">{runs.map(run=><div className="sync-run" key={run.id}><div><strong>{run.object_type}</strong><small>{new Date(run.started_at).toLocaleString()}</small></div><span className={`sync-status ${run.status}`}>{run.status}</span><b>{run.imported_count} imported</b><small>{run.skipped_count} skipped</small>{run.error_message&&<small className="sync-error">{run.error_message}</small>}</div>)}</div>}
+    </article>
+  </section>;
+}
+
 export default function App() {
   const [token,setToken]=useState(()=>sessionStorage.getItem("krypta_token")||"");
   const [user,setUser]=useState(null);
@@ -310,7 +370,7 @@ export default function App() {
     <main className="main">
       <header className="topbar"><div className="crumb">Workspace <span>/</span> <b>{active}</b></div><div className="top-actions"><select className="workspace-switch" aria-label="Switch workspace" value={workspaceId} onChange={e=>changeWorkspace(e.target.value)}>{workspaces.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select><span className={"api-status "+api}><i/>{api==="connected"?"API connected":api==="checking"?"Checking API":"API offline"}</span><button className="filter" onClick={logout}>Sign out</button></div></header>
       <div className="page">
-        {active==="Leads"?<LeadsPage workspaceId={workspaceId}/>:active==="Sales pipeline"?<PipelinePage workspaceId={workspaceId}/>:active==="Team & access"?<TeamPage workspace={workspace} onWorkspaceCreated={createWorkspace} user={user}/>:<>
+        {active==="Leads"?<LeadsPage workspaceId={workspaceId}/>:active==="Sales pipeline"?<PipelinePage workspaceId={workspaceId}/>:active==="Team & access"?<TeamPage workspace={workspace} onWorkspaceCreated={createWorkspace} user={user}/>:active==="Integrations"?<HubSpotPage workspaceId={workspaceId} role={workspace?.role}/>:<>
           <section className="welcome"><div><p className="eyebrow">{today} <i/></p><h1>Your business,<br/> in focus.</h1><p className="muted">Here's what's happening across your workspace.</p></div><button className="primary" onClick={()=>setActive("Leads")}><span>＋</span> Add new lead</button></section>
           <section className="metrics">{metrics.map(([label,value,change,icon])=><article className="metric" key={label}><div className="metric-label">{label}<i>{icon}</i></div><strong>{value}</strong><small><b>{change}</b> vs. previous period</small></article>)}</section>
           <section className="middle">
