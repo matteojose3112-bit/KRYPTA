@@ -65,7 +65,7 @@ def _set_refresh_cookie(response: Response, token: str) -> None:
         value=token,
         httponly=True,
         secure=settings.app_env.lower() == "production",
-        samesite="lax",
+        samesite="none" if settings.app_env.lower() == "production" else "lax",
         max_age=settings.refresh_token_days * 86400,
         path="/api/v1/auth",
     )
@@ -73,7 +73,8 @@ def _set_refresh_cookie(response: Response, token: str) -> None:
 
 def _clear_refresh_cookie(response: Response) -> None:
     response.delete_cookie(key=REFRESH_COOKIE, path="/api/v1/auth",
-                           secure=settings.app_env.lower() == "production", httponly=True, samesite="lax")
+                           secure=settings.app_env.lower() == "production", httponly=True,
+                           samesite="none" if settings.app_env.lower() == "production" else "lax")
 
 
 def _validate_browser_origin(request: Request) -> None:
