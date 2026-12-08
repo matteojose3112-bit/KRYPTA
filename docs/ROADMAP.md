@@ -56,6 +56,7 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [x] Connect Gmail with workspace-scoped Google OAuth and encrypted token storage.
 - [ ] Build email templates and follow-up sequences.
 - [x] Add controlled manual email sending from the connected workspace Gmail account.
+- [x] Persist workspace-scoped send history, delivery outcomes and provider message IDs without storing message bodies.
 - [ ] Add scheduling, cancellation, suppression and send history.
 - [x] Add queue inspection, bounded exponential retry, and owner/admin dead-letter retry controls.
 - [ ] Add Zapier-compatible inbound and outbound webhooks.
