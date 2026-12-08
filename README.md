@@ -19,7 +19,7 @@ KRYPTA is an integrated business operations and revenue automation platform. It 
 - Workspace-specific sales stages and deal CRUD.
 - Sales pipeline UI with stage movement, lead linking, deal owner, amount and expected close date.
 - HubSpot OAuth authorization, encrypted access/refresh token storage, automatic token refresh, contact/deal import, idempotent remote-ID mapping and sync history.
-- Alembic migrations for leads, users, workspaces, memberships, stages, deals and activity.
+- Alembic migrations for leads, users, workspaces, memberships, stages, deals, activity and HubSpot integration state.
 - Pytest API tests and GitHub Actions CI for migrations, tests and production web build.
 
 The dashboard overview still contains explicitly labelled illustrative metrics. Leads, team membership and deals use the configured database.
@@ -119,6 +119,12 @@ All application routes are under `/api/v1`. Authenticated routes require `Author
 | GET | `/pipeline/stages` | Workspace pipeline stages |
 | GET / POST | `/deals` | List or create opportunities |
 | PATCH / DELETE | `/deals/{id}` | Update or delete an opportunity |
+| GET | `/integrations/hubspot/status` | Read workspace connection status |
+| GET | `/integrations/hubspot/connect` | Create OAuth authorization URL (owner/admin) |
+| GET | `/integrations/hubspot/callback` | OAuth redirect callback |
+| POST | `/integrations/hubspot/sync` | Import contacts and deals (owner/admin) |
+| GET | `/integrations/hubspot/sync-runs` | List sync history |
+| DELETE | `/integrations/hubspot/disconnect` | Revoke and remove stored connection (owner/admin) |
 
 Lead statuses: `new`, `contacted`, `qualified`, `disqualified`. Workspace roles: `owner`, `admin`, `member`, `viewer`. Viewers have read-only CRM access; members can edit CRM records; admins can manage team members; owners retain ownership controls.
 
