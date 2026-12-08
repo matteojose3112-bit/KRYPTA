@@ -13,6 +13,7 @@ from app.deps.auth import get_current_membership, get_current_user, require_role
 from app.integrations import gmail
 from app.integrations.gmail import GmailError
 from app.models.gmail_connection import GmailConnection
+from app.models.gmail_send import GmailSend
 from app.models.membership import Membership
 from app.models.user import User
 
@@ -25,6 +26,17 @@ class GmailStatus(BaseModel):
     email_address: str | None = None
     scopes: list[str] = Field(default_factory=list)
     status: str
+
+
+class GmailSendHistoryRead(BaseModel):
+    id: uuid.UUID
+    recipient: str
+    subject: str
+    provider_message_id: str | None
+    status: str
+    error_message: str | None
+    sent_at: datetime | None
+    created_at: datetime
 
 
 class GmailSendRequest(BaseModel):
@@ -79,20 +91,41 @@ def callback(code: str | None = None, state: str | None = None, error: str | Non
         return RedirectResponse(redirect_base + "?integration=gmail&status=error", status_code=303)
 
 
+@router.get("/history", response_model=list[GmailSendHistoryRead])
+def history(limit: int = Query(default=25, ge=1, le=100),
+            membership: Membership = Depends(get_current_membership), db: Session = Depends(get_db)):
+    return list(db.scalars(select(GmailSend).where(
+        GmailSend.workspace_id == membership.workspace_id
+    ).order_by(GmailSend.created_at.desc()).limit(limit)).all())
+
+
 @router.post("/send")
 def send(payload: GmailSendRequest,
+         user: User = Depends(get_current_user),
          membership: Membership = Depends(require_roles("owner", "admin", "member")),
          db: Session = Depends(get_db)):
     connection = db.scalar(select(GmailConnection).where(GmailConnection.workspace_id == membership.workspace_id))
     if connection is None or connection.status != "connected":
         raise HTTPException(status_code=409, detail="Connect Gmail before sending email")
+    record = GmailSend(
+        workspace_id=membership.workspace_id, sent_by_user_id=user.id,
+        recipient=str(payload.to), subject=payload.subject.strip(), status="sending",
+    )
+    db.add(record)
+    db.commit()
     try:
         message_id = gmail.send_email(db, connection, str(payload.to), payload.subject.strip(), payload.body)
     except GmailError as exc:
+        record.status = "failed"
+        record.error_message = str(exc)[:1000]
+        db.commit()
         raise HTTPException(status_code=502, detail=str(exc)) from exc
-    connection.last_sent_at = datetime.now(timezone.utc)
+    record.status = "sent"
+    record.provider_message_id = message_id or None
+    record.sent_at = datetime.now(timezone.utc)
+    connection.last_sent_at = record.sent_at
     db.commit()
-    return {"status": "sent", "message_id": message_id, "from": connection.email_address}
+    return {"status": "sent", "message_id": message_id, "from": connection.email_address, "send_id": str(record.id)}
 
 
 @router.delete("/disconnect")
