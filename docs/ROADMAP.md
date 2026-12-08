@@ -51,7 +51,8 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [x] Persist execution history, outcomes, errors and attempt counts; support retrying failed runs.
 - [x] Add Automations workspace UI to create, pause, activate, delete and inspect rules and runs.
 - [x] Move automation execution to a durable database-backed worker queue with bounded retries and dead-letter handling.
-- [x] Add event-level idempotency keys and worker leases to protect against duplicate processing.\n- [ ] Add per-rule execution limits and scheduled/time-delay steps.
+- [x] Add event-level idempotency keys and worker leases to protect against duplicate processing.
+- [ ] Add per-rule execution limits and scheduled/time-delay steps.
 - [ ] Connect Gmail with secure OAuth token storage.
 - [ ] Build email templates and follow-up sequences.
 - [ ] Add scheduling, cancellation, suppression and send history.

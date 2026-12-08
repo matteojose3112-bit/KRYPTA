@@ -23,10 +23,10 @@ KRYPTA is an integrated business operations and revenue automation platform. It 
 - Live dashboard summary API with period filters, pipeline values by currency, lead status, win rate and recent workspace activity.
 - Workspace-specific sales stages and deal CRUD.
 - Sales pipeline UI with stage movement, lead linking, deal owner, amount and expected close date.
-- Event-driven automation engine with workspace-scoped rules, allowlisted triggers/conditions/actions, execution history, pause/resume and retry for failed runs.
-- Automation triggers on lead creation/status changes and deal creation/stage changes; supported actions include activity logging, lead status updates and lead assignment.
+- Durable workspace-scoped job queue for automation execution with event idempotency, worker leases, bounded exponential retries and dead-letter controls.
+- Lead/deal lifecycle events enqueue automation jobs; supported actions include activity logging, lead status updates and lead assignment.
 - HubSpot OAuth authorization, encrypted access/refresh token storage, automatic token refresh, contact/deal import, idempotent remote-ID mapping and sync history.
-- Alembic migrations for CRM data, authentication sessions and one-time tokens, HubSpot integration state and resumable sync cursors, and automation definitions/execution history.
+- Alembic migrations for CRM data, authentication sessions and one-time tokens, HubSpot integration state, automation definitions/execution history and durable background jobs.
 - Pytest API tests and GitHub Actions CI for migrations, tests and production web build.
 
 The overview dashboard now reads workspace-scoped KPIs, pipeline stage values, lead status and recent CRM activity from the configured database. It supports 7-, 30-, 90-day and all-time views; monetary totals are grouped by currency rather than incorrectly combining unlike currencies.
@@ -95,7 +95,8 @@ npm run dev
 
 The Vite app runs at http://localhost:5173 and proxies `/api` to the local API. Register the first account from the app to create an owner account and its initial workspace.
 
-4. Run backend tests from `apps/api` with `pytest`.
+4. Start a separate worker from `apps/api` with `python -m app.worker`. Keep it running alongside the API; queued automation rules will wait until a worker is available.
+5. Run backend tests from `apps/api` with `pytest`.
 
 ### Connect HubSpot
 
@@ -140,7 +141,9 @@ All application routes are under `/api/v1`. Authenticated routes require `Author
 | GET / POST | `/automations` | List or create workspace automation rules |
 | PATCH / DELETE | `/automations/{id}` | Update, pause, activate or delete a rule |
 | GET | `/automations/runs` | List recent automation executions |
-| POST | `/automations/runs/{id}/retry` | Retry a failed execution |
+| POST | `/automations/runs/{id}/retry` | Requeue a failed execution |
+| GET | `/automations/queue` | Inspect queued and dead-letter jobs (owner/admin) |
+| POST | `/automations/queue/{id}/retry` | Retry a dead-letter job (owner/admin) |
 | GET | `/integrations/hubspot/status` | Read workspace connection status |
 | GET | `/integrations/hubspot/connect` | Create OAuth authorization URL (owner/admin) |
 | GET | `/integrations/hubspot/callback` | OAuth redirect callback |
