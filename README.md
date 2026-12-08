@@ -98,6 +98,16 @@ The Vite app runs at http://localhost:5173 and proxies `/api` to the local API. 
 4. Start a separate worker from `apps/api` with `python -m app.worker`. Keep it running alongside the API; queued automation rules will wait until a worker is available.
 5. Run backend tests from `apps/api` with `pytest`.
 
+### Connect Gmail
+
+1. In Google Cloud Console, create or select a project and enable the **Gmail API**.
+2. Configure the OAuth consent screen. Add the `openid`, `email` and Gmail send scope `https://www.googleapis.com/auth/gmail.send`. Add test users while the consent screen is in testing mode; publish/verify the app as required by Google's OAuth policy before broad external use.
+3. Create an OAuth client ID for a Web application. Add the exact authorized redirect URI `http://localhost:8000/api/v1/integrations/gmail/callback`; use the public API callback URL in deployed environments.
+4. Generate a dedicated Fernet key with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
+5. Set `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REDIRECT_URI`, `GMAIL_SCOPES`, and `GMAIL_TOKEN_ENCRYPTION_KEY` in the API environment. Keep the encryption key private and backed up; losing it makes stored Gmail tokens unreadable.
+6. Apply migrations with `alembic upgrade head`, restart the API, sign in as a workspace owner/admin, open Gmail, and connect the Google account.
+
+KRYPTA requests only Gmail send access plus OpenID email identity. Sending is manual and immediate from the Gmail page; templates, attachments, automated sequences and send history are not included yet. Disconnect attempts Google's token revocation and always removes the locally stored credentials.
 ### Connect HubSpot
 
 1. Create a HubSpot developer app and enable OAuth with contact read and deal read scopes.
