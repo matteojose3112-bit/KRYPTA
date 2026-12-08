@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+import secrets
 from pwdlib import PasswordHash
 import jwt
 from app.core.config import settings
@@ -20,7 +21,7 @@ def create_access_token(user_id: str, workspace_id: str, session_id: str) -> str
         "sub": user_id,
         "workspace_id": workspace_id,
         "sid": session_id,
-        "jti": __import__("secrets").token_urlsafe(18),
+        "jti": secrets.token_urlsafe(18),
         "exp": now + timedelta(minutes=settings.access_token_minutes),
         "iat": now,
     }, settings.jwt_secret, algorithm=settings.jwt_algorithm)
