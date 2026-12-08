@@ -101,6 +101,7 @@ def disconnect(membership: Membership = Depends(require_roles("owner", "admin"))
     connection = db.scalar(select(GmailConnection).where(GmailConnection.workspace_id == membership.workspace_id))
     if connection is None:
         return {"status": "not_connected"}
+    gmail.revoke_connection(connection)
     db.delete(connection)
     db.commit()
     return {"status": "disconnected"}
