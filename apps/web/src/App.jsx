@@ -6,8 +6,6 @@ const groups = [
   { title: "OPERATIONS", items: [["Inbox & follow-ups","↗"],["Support","◌"],["Quotes","▤"],["Campaigns","◈"]] },
   { title: "INTELLIGENCE", items: [["Analytics","⌁"],["Reports","▥"],["Automations","ϟ"],["Integrations","⛓"]] }
 ];
-const metrics = [["Pipeline value","$284,500","+12.8%","↗"],["Open opportunities","48","+6.2%","◈"],["New leads","126","+18.4%","⌁"],["Win rate","32.6%","+4.1%","◎"]];
-const activity = [["JM","Jordan Mitchell","moved a deal to Proposal","12 min ago","violet"],["AS","Avery Stone","added a new lead","38 min ago","blue"],["RK","Riley Kim","sent a follow-up email","1 hr ago","amber"],["TC","Taylor Chen","closed a support request","2 hrs ago","green"]];
 
 async function apiFetch(path, options = {}) {
   const token = sessionStorage.getItem("krypta_token");
@@ -322,7 +320,6 @@ export default function App() {
   const [api,setApi]=useState("checking");
   const [authLoading,setAuthLoading]=useState(Boolean(sessionStorage.getItem("krypta_token")));
   const workspace=workspaces.find(w=>w.id===workspaceId)||workspaces[0];
-  const today=new Intl.DateTimeFormat("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"}).format(new Date()).toUpperCase();
 
   function acceptAuth(data){
     sessionStorage.setItem("krypta_token",data.access_token);
