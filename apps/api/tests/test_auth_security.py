@@ -86,3 +86,44 @@ def test_logout_all_revokes_every_active_session(client):
     response = client.post("/api/v1/auth/logout-all")
     assert response.status_code == 204
     assert client.get("/api/v1/auth/me").status_code == 401
+
+
+def test_production_verification_gate_blocks_unverified_login(client, monkeypatch):
+    from app.core.config import settings
+
+    sent = {}
+    monkeypatch.setattr(settings, "require_email_verification", True)
+    monkeypatch.setattr("app.api.auth.send_auth_email",
+                        lambda recipient, subject, action_url, action_label: sent.update(url=action_url))
+
+    blocked = client.post("/api/v1/auth/login", json={
+        "email": "owner@example.com", "password": "A-Strong-Password-123"
+    })
+    assert blocked.status_code == 403
+    assert "Verify your email" in blocked.json()["detail"]
+
+    client.post("/api/v1/auth/resend-verification", json={"email": "owner@example.com"})
+    token = parse_qs(urlparse(sent["url"]).query)["token"][0]
+    verified = client.post("/api/v1/auth/verify-email", json={"token": token})
+    assert verified.status_code == 200
+    allowed = client.post("/api/v1/auth/login", json={
+        "email": "owner@example.com", "password": "A-Strong-Password-123"
+    })
+    assert allowed.status_code == 200
+
+
+def test_user_can_revoke_one_other_session(client):
+    second = client.post("/api/v1/auth/login", json={
+        "email": "owner@example.com", "password": "A-Strong-Password-123"
+    })
+    assert second.status_code == 200
+    sessions = client.get("/api/v1/auth/sessions")
+    assert sessions.status_code == 200
+    target = next(item for item in sessions.json() if not item["current"])
+    revoked = client.delete(f"/api/v1/auth/sessions/{target['id']}")
+    assert revoked.status_code == 204
+
+    second_access = second.json()["access_token"]
+    denied = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {second_access}"})
+    assert denied.status_code == 401
+    assert client.get("/api/v1/auth/me").status_code == 200
