@@ -12,7 +12,7 @@ from app.core.config import settings
 from app.core.email import send_auth_email
 from app.core.security import create_access_token, hash_password, verify_password, decode_access_token
 from app.db.session import get_db
-from app.deps.auth import get_current_user
+from app.deps.auth import bearer, get_current_user
 from app.models.auth_attempt import AuthAttempt
 from app.models.auth_session import AuthSession
 from app.models.auth_token import AuthToken
@@ -258,7 +258,7 @@ def logout_all(response: Response, user: User = Depends(get_current_user),
 
 @router.get("/sessions")
 def list_sessions(user: User = Depends(get_current_user),
-                 credentials=Depends(__import__("app.deps.auth", fromlist=["bearer"]).bearer),
+                 credentials=Depends(bearer),
                  db: Session = Depends(get_db)) -> list[dict]:
     try:
         current_id = decode_access_token(credentials.credentials)["sid"]
