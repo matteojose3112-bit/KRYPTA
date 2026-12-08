@@ -1,4 +1,7 @@
 from app.models.activity import Activity
+from app.models.auth_attempt import AuthAttempt
+from app.models.auth_session import AuthSession
+from app.models.auth_token import AuthToken
 from app.models.deal import Deal
 from app.models.hubspot_connection import HubSpotConnection, HubSpotObjectMap, IntegrationSyncRun
 from app.models.lead import Lead
@@ -7,5 +10,5 @@ from app.models.pipeline_stage import PipelineStage
 from app.models.user import User
 from app.models.workspace import Workspace
 
-__all__ = ["Activity", "Deal", "HubSpotConnection", "HubSpotObjectMap", "IntegrationSyncRun",
+__all__ = ["Activity", "AuthAttempt", "AuthSession", "AuthToken", "Deal", "HubSpotConnection", "HubSpotObjectMap", "IntegrationSyncRun",
            "Lead", "Membership", "PipelineStage", "User", "Workspace"]
