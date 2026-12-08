@@ -1,7 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Literal
-import uuid
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
