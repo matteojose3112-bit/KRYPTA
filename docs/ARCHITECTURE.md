@@ -2,49 +2,77 @@
 
 ## Direction
 
-KRYPTA starts as a **modular monolith** with a separately deployable React client and FastAPI application. This keeps operations straightforward while preserving domain boundaries.
+KRYPTA is a **modular monolith** with a separately deployable React client and FastAPI application. This keeps operations straightforward while preserving domain boundaries.
 
 ```text
 Browser -> React + Vite (apps/web)
-             | HTTPS / JSON
+             | HTTPS / JSON + bearer token
              v
           FastAPI (apps/api)
              |
-             +-- Domain modules
-             +-- Integration adapters
-             +-- Automation services
+             +-- Authentication and workspace authorization
+             +-- CRM: leads, ownership and activity
+             +-- Revenue: pipeline stages and deals
+             +-- Integration adapters (planned)
+             +-- Automation services (planned)
              |
              v
-          PostgreSQL (planned)
+          PostgreSQL
              +-- Gmail API (planned)
              +-- HubSpot API (planned)
              +-- Zapier webhooks (planned)
              +-- Google Sheets API (planned)
 ```
 
+## Domain model
+
+- **User:** globally unique email, Argon2 password hash and active flag.
+- **Workspace:** isolated business context owned by one or more memberships.
+- **Membership:** user/workspace join with owner, admin, member or viewer role.
+- **Lead:** workspace-scoped prospect with creator and optional assignee.
+- **Pipeline stage:** workspace-specific ordered stage with probability and won/lost flags.
+- **Deal:** workspace-scoped opportunity linked optionally to a lead, stage and owner.
+- **Activity:** append-only workspace-scoped event for lead and deal changes.
+
+## Authentication and authorization
+
+- Registration creates a user, workspace, owner membership and default pipeline stages.
+- Login issues a signed JWT bearer access token with user and active workspace claims.
+- Workspace switching verifies membership before issuing a new token.
+- Workspace-aware API dependencies validate the requested workspace against the user's membership.
+- Viewer is read-only; member can edit CRM; admin can manage team membership; owner has full workspace control.
+- CRM queries always constrain by the authorized workspace. Foreign-workspace records are not disclosed.
+- Passwords are hashed with Argon2. JWT signing secret is configured via environment and production mode rejects the development default.
+
+The browser currently stores the access token in session storage. Token revocation/refresh, email verification, password reset, login rate limiting and broader production hardening remain future work.
+
 ## Boundaries
+
 - **Web client:** presentation and API consumption. It never stores provider secrets.
 - **API layer:** validation, authentication, authorization and HTTP contracts.
 - **Domain layer:** business rules for leads, sales, customers, support, quotes, campaigns and reporting.
 - **Integration adapters:** provider authentication, API clients, normalization and error mapping.
 - **Automation layer:** events, scheduling, retries and execution history.
-- **Persistence:** PostgreSQL schema, migrations and query boundaries.
+- **Persistence:** PostgreSQL schema, Alembic migrations and workspace-scoped query boundaries.
 
 ## API conventions
+
 - Prefix application endpoints with `/api/v1`.
 - Use JSON request and response bodies.
-- Validate input at the boundary and return actionable errors.
-- Make state-changing integration operations idempotent where possible.
-- Record integration outcomes without logging secrets or sensitive message bodies.
+- Authenticated endpoints use bearer tokens.
+- Workspace-aware endpoints accept `X-Workspace-ID`, which is checked against membership; the token's workspace is the default.
+- Validate cross-workspace relationships before writes.
+- Record CRM changes in the activity stream without logging credentials or sensitive message bodies.
 
 ## Security baseline
+
 - Keep OAuth tokens and API keys server-side.
 - Load secrets from environment variables or a managed secret store.
 - Apply workspace authorization on every data access path.
 - Verify inbound webhook signatures where supported.
 - Use least-privilege provider scopes.
 - Redact credentials and personal data from logs.
-- Add rate limiting, retention controls and audit events before production.
+- Complete rate limiting, token lifecycle controls, retention, backups and security review before production launch.
 
 ## Evolution
 
