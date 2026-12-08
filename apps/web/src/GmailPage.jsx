@@ -114,5 +114,9 @@ export default function GmailPage({ workspaceId, role }) {
         <p className="demo-note">Sending is immediate. Review the recipient and message before submitting. Attachments, templates and automated sequences are not included in this first release.</p>
       </form> : <p className="muted">Your workspace role is read-only and cannot send email.</p>}
     </article>}
+    <article className="panel sync-history"><div className="panel-head"><div><p className="eyebrow">MAIL ACTIVITY</p><h2>Recent sent messages</h2></div><button className="filter" onClick={load}>Refresh</button></div>
+      {history.length === 0 ? <p className="muted">No email activity recorded yet.</p> : <div className="sync-runs">{history.map(item => <div className="sync-run" key={item.id}><div><strong>{item.subject}</strong><small>To: {item.recipient} · {new Date(item.created_at).toLocaleString()}</small></div><span className={"sync-status " + item.status}>{item.status}</span>{item.error_message && <small className="sync-error">{item.error_message}</small>}</div>)}</div>}
+      <p className="demo-note">KRYPTA stores recipient, subject, delivery status and provider message ID—not the message body.</p>
+    </article>
   </section>;
 }
