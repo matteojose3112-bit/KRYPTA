@@ -76,10 +76,12 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [ ] Add scheduled management reports and delivery history.
 
 ## Phase 5 — Customer operations
-- [ ] Build support intake, assignment, priority and status tracking.
+**Status: Support ticket vertical slice delivered; commercial workflows remain planned**
+- [x] Build workspace-scoped support intake, assignment, priority and status tracking.
+- [x] Add ticket notes and ticket audit events to the shared workspace activity feed.
 - [ ] Build quote records, line items, approvals and expiry tracking.
 - [ ] Build campaign tracking and channel attribution.
-- [ ] Connect module activity to a shared customer timeline.
+- [ ] Extend the shared customer timeline across leads, deals, tickets and email.
 
 ## Phase 6 — Hardening and launch
 - [ ] Complete authorization review and tenant-isolation tests.

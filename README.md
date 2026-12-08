@@ -19,6 +19,7 @@ KRYPTA is an integrated business operations and revenue automation platform. It 
 - Multiple workspaces per user with workspace switching.
 - Workspace memberships and owner, admin, member, and viewer roles.
 - Workspace-scoped lead CRUD, search, filtering and assignment.
+- Customer support desk with workspace-scoped tickets, customer details, lead linking, priority, status, member assignment and internal notes.
 - Lead audit history and workspace activity feed API.
 - Live dashboard summary API with period filters, pipeline values by currency, lead status, win rate and recent workspace activity.
 - Workspace-specific sales stages and deal CRUD.
@@ -26,7 +27,7 @@ KRYPTA is an integrated business operations and revenue automation platform. It 
 - Durable workspace-scoped job queue for automation execution with event idempotency, worker leases, bounded exponential retries and dead-letter controls.
 - Lead/deal lifecycle events enqueue automation jobs; supported actions include activity logging, lead status updates and lead assignment.
 - HubSpot OAuth authorization, encrypted access/refresh token storage, automatic token refresh, contact/deal import, idempotent remote-ID mapping and sync history.
-- Alembic migrations for CRM data, authentication sessions and one-time tokens, HubSpot integration state, automation definitions/execution history and durable background jobs.
+- Alembic migrations for CRM data, authentication sessions and one-time tokens, HubSpot integration state, automation definitions/execution history, durable background jobs and customer support tickets.
 - Pytest API tests and GitHub Actions CI for migrations, tests and production web build.
 
 The overview dashboard now reads workspace-scoped KPIs, pipeline stage values, lead status and recent CRM activity from the configured database. It supports 7-, 30-, 90-day and all-time views; monetary totals are grouped by currency rather than incorrectly combining unlike currencies.
@@ -39,7 +40,7 @@ The overview dashboard now reads workspace-scoped KPIs, pipeline stage values, l
 | Sales pipeline | Move opportunities forward | Deals, stages, ownership, activity history |
 | Email follow-ups | Consistent communication | Gmail connection, manual sending, reusable templates and send history delivered; sequences planned |
 | Business intelligence | Understand performance | Live KPI dashboard and workspace analytics delivered; historical conversion cohorts and revenue attribution planned |
-| Customer support | Keep customer work visible | Requests, priorities, assignment and response tracking |
+| Customer support | Keep customer work visible | Support intake, priorities, assignment, status tracking and internal notes delivered; SLA policies and response-time reporting planned |
 | Quotes & proposals | Manage commercial proposals | Quotes, line items, status, expiry and follow-up |
 | Workflow automation | Automate repeatable CRM work | Event triggers, conditions, allowlisted actions, execution history and retries |
 | Marketing analytics | Track campaign outcomes | Channels, spend, leads and attribution |
@@ -147,6 +148,9 @@ All application routes are under `/api/v1`. Authenticated routes require `Author
 | GET | `/dashboard/analytics?period=30d` | Lead/deal trends, current lead funnel, source qualification and pipeline stages (`7d`, `30d`, `90d`, `12m`) |
 | GET | `/activity/leads/{id}` | Lead activity history |
 | GET | `/pipeline/stages` | Workspace pipeline stages |
+| GET / POST | `/tickets` | List or create workspace support tickets |
+| GET / PATCH | `/tickets/{id}` | Retrieve or update ticket status, priority, assignment and details |
+| GET / POST | `/tickets/{id}/comments` | List or add ticket notes |
 | GET / POST | `/deals` | List or create opportunities |
 | PATCH / DELETE | `/deals/{id}` | Update or delete an opportunity |
 | GET / POST | `/automations` | List or create workspace automation rules |

@@ -5,6 +5,10 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 ## [Unreleased]
 
 ### Added
+- Workspace-scoped customer support tickets with priority, status, customer details, lead linking and member assignment.
+- Ticket comments and audit events integrated into the shared workspace activity feed.
+- Support desk UI with real ticket data, search, status filters, assignment, priority controls and request notes.
+- Alembic migration and API tests for ticket lifecycle, validation and workspace isolation.
 - Workspace-scoped analytics API with 7-day, 30-day, 90-day and 12-month lead/deal creation trends.
 - Lead funnel by current status, lead-source qualification rates and pipeline-stage counts with currency-safe values.
 - Responsive Analytics workspace page with trend visualization, source table, funnel, loading/error states and metric-definition notes.
