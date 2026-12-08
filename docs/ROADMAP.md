@@ -42,7 +42,16 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [x] Import HubSpot contacts and deals with remote-ID mapping, resumable pagination and sync history.
 - [ ] Add bidirectional sync, conflict resolution and background retries.
 
-## Phase 3 — Communication automation
+## Phase 3 — Workflow and communication automation
+**Status: CRM automation engine delivered; communication integrations remain planned**
+- [x] Add workspace-scoped automation definitions with active/paused state.
+- [x] Support lead-created, lead-status-changed, deal-created and deal-stage-changed triggers.
+- [x] Add equality, inequality, membership and contains conditions.
+- [x] Add allowlisted actions for activity logging, lead status updates and lead assignment.
+- [x] Persist execution history, outcomes, errors and attempt counts; support retrying failed runs.
+- [x] Add Automations workspace UI to create, pause, activate, delete and inspect rules and runs.
+- [ ] Move long-running actions to a durable background queue with bounded retries and dead-letter handling.
+- [ ] Add workflow idempotency keys, per-rule execution limits and scheduled/time-delay steps.
 - [ ] Connect Gmail with secure OAuth token storage.
 - [ ] Build email templates and follow-up sequences.
 - [ ] Add scheduling, cancellation, suppression and send history.
