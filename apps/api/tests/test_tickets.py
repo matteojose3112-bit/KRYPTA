@@ -14,6 +14,6 @@ def test_ticket_lifecycle_and_workspace_activity(client):
 def test_ticket_validation_and_workspace_scope(client):
     assert client.post("/api/v1/tickets", json={"subject":"x","description":"invalid"}).status_code == 422
     ticket = client.post("/api/v1/tickets", json={"subject":"Private request","description":"Details"}).json()
-    headers = dict(client.headers); headers["X-Workspace-ID"] = "00000000-0000-0000-0000-000000000001"
+    headers = dict(client.headers); headers["x-workspace-id"] = "00000000-0000-0000-0000-000000000001"
     assert client.get(f"/api/v1/tickets/{ticket['id']}", headers=headers).status_code == 403
     assert client.patch(f"/api/v1/tickets/{ticket['id']}", json={"status":"closed"}, headers=headers).status_code == 403
