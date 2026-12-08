@@ -11,7 +11,11 @@ KRYPTA is an integrated business operations and revenue automation platform. It 
 - React + Vite dashboard using JavaScript (not TypeScript).
 - FastAPI API with health endpoint and versioned JSON routes.
 - Account registration and login with Argon2 password hashing.
-- Signed bearer access tokens and authenticated session bootstrap.
+- Short-lived JWT access tokens bound to persistent, revocable sessions.
+- Rotating refresh credentials in HttpOnly cookies; only token hashes are stored in PostgreSQL.
+- One-time email verification and password recovery links with expiry and single-use enforcement.
+- Database-backed login throttling by IP and normalized account identifier.
+- Active session inventory, per-session revocation and sign-out-all controls.
 - Multiple workspaces per user with workspace switching.
 - Workspace memberships and owner, admin, member, and viewer roles.
 - Workspace-scoped lead CRUD, search, filtering and assignment.
@@ -51,7 +55,7 @@ The overview dashboard now reads workspace-scoped KPIs, pipeline stage values, l
 | --- | --- |
 | Frontend | JavaScript, React, Vite |
 | Backend | Python, FastAPI |
-| Authentication | Argon2 password hashing, signed JWT bearer tokens |
+| Authentication | Argon2 password hashing, short-lived JWT access tokens, rotating HttpOnly refresh cookies, database-backed revocation |
 | ORM & migrations | SQLAlchemy 2, Alembic |
 | Database | PostgreSQL (SQLite for local quick-start and tests) |
 | Tests | Pytest |
@@ -107,7 +111,16 @@ All application routes are under `/api/v1`. Authenticated routes require `Author
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
 | POST | `/auth/register` | Register user, create workspace and owner membership |
-| POST | `/auth/login` | Authenticate and issue access token |
+| POST | `/auth/login` | Authenticate and issue access token + refresh cookie |
+| POST | `/auth/refresh` | Rotate refresh cookie and issue a new access token |
+| POST | `/auth/logout` | Revoke current refresh session |
+| POST | `/auth/logout-all` | Revoke all active sessions |
+| GET | `/auth/sessions` | List active sessions |
+| DELETE | `/auth/sessions/{id}` | Revoke a selected session |
+| POST | `/auth/verify-email` | Verify a one-time email token |
+| POST | `/auth/resend-verification` | Resend verification instructions |
+| POST | `/auth/forgot-password` | Request a password reset link |
+| POST | `/auth/reset-password` | Set a new password and revoke all sessions |
 | GET | `/auth/me` | Current user |
 | POST | `/auth/select-workspace` | Issue token for another membership |
 | GET / POST | `/workspaces` | List or create workspaces |
@@ -132,9 +145,13 @@ Lead statuses: `new`, `contacted`, `qualified`, `disqualified`. Workspace roles:
 
 ## Security and production readiness
 
-KRYPTA now enforces workspace membership on CRM reads and writes, validates cross-workspace references, and hashes passwords with Argon2. The browser keeps its bearer token in session storage.
+KRYPTA enforces workspace membership on CRM reads and writes, validates cross-workspace references, and hashes passwords with Argon2. Access tokens are short-lived and held in browser session storage. Refresh credentials are random, rotated on use, delivered in HttpOnly cookies, and stored only as SHA-256 hashes. Authenticated requests check the associated session record, so revoked sessions lose access immediately.
 
-This is still an early-stage application, not a production security certification. Before handling sensitive customer data or exposing the service publicly, complete rate limiting and abuse controls, email verification, password reset, token revocation/refresh, security review, backup/restore drills, and end-to-end tests. Use HTTPS and a unique `JWT_SECRET` of at least 32 characters. Workspace member addition currently supports users who have already registered.
+Email verification and password recovery use single-use, expiring tokens stored as hashes. Login attempts are throttled in the database by IP and account identifier, so the limit is shared across API workers. Password reset revokes all active sessions. The Account security screen lets a user inspect active sessions and revoke individual sessions or all devices.
+
+Production startup requires a unique JWT secret of at least 32 characters, access tokens no longer than 30 minutes, mandatory email verification, SMTP delivery settings, HTTPS web URL and HTTPS-only CORS origins. Set `APP_ENV=production`, `REQUIRE_EMAIL_VERIFICATION=true`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM_EMAIL`, and the matching `CORS_ORIGINS` / `WEB_APP_URL`. SMTP username/password are optional for relays that do not require authentication. The refresh cookie is Secure in production and uses SameSite=Lax.
+
+This remains an early-stage application, not a security certification. Complete an independent security review, structured audit logging, browser end-to-end tests, backup/restore drills, monitoring and deployment hardening before handling sensitive customer data. Workspace member addition currently supports users who have already registered.
 
 ## Engineering principles
 
