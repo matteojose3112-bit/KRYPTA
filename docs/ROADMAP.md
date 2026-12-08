@@ -43,7 +43,7 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [ ] Add bidirectional sync, conflict resolution and background retries.
 
 ## Phase 3 — Workflow and communication automation
-**Status: Durable CRM automation queue delivered; Gmail communication integration remains planned**
+**Status: Durable CRM automation queue and manual Gmail communication delivered; automated follow-up sequences remain planned**
 - [x] Add workspace-scoped automation definitions with active/paused state.
 - [x] Support lead-created, lead-status-changed, deal-created and deal-stage-changed triggers.
 - [x] Add equality, inequality, membership and contains conditions.
@@ -54,10 +54,12 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [x] Add event-level idempotency keys and worker leases to protect against duplicate processing.
 - [ ] Add per-rule execution limits and scheduled/time-delay steps.
 - [x] Connect Gmail with workspace-scoped Google OAuth and encrypted token storage.
-- [ ] Build email templates and follow-up sequences.
+- [x] Build workspace-scoped reusable email templates.
+- [ ] Build automated follow-up sequences.
 - [x] Add controlled manual email sending from the connected workspace Gmail account.
+- [x] Persist workspace-scoped outbound email history, delivery outcomes and ambiguous-send states.
 - [x] Persist workspace-scoped send history, delivery outcomes and provider message IDs without storing message bodies.
-- [ ] Add scheduling, cancellation, suppression and send history.
+- [ ] Add scheduling, cancellation and suppression controls.
 - [x] Add queue inspection, bounded exponential retry, and owner/admin dead-letter retry controls.
 - [ ] Add Zapier-compatible inbound and outbound webhooks.
 

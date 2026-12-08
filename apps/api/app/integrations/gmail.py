@@ -22,6 +22,10 @@ class GmailError(Exception):
     pass
 
 
+class GmailDeliveryUnknown(GmailError):
+    pass
+
+
 def _fernet() -> Fernet:
     if not settings.gmail_token_encryption_key:
         raise GmailError("GMAIL_TOKEN_ENCRYPTION_KEY is not configured")
@@ -168,7 +172,7 @@ def send_email(db: Session, connection: GmailConnection, recipient: str, subject
             timeout=25,
         )
     except httpx.RequestError as exc:
-        raise GmailError("Could not reach Gmail to send this message. Retry after checking network connectivity.") from exc
+        raise GmailDeliveryUnknown("Gmail did not return a response. Delivery status is unknown; check Sent before retrying.") from exc
     if response.status_code == 401:
         connection.status = "reauthorization_required"
         db.commit()

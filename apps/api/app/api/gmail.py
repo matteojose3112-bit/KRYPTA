@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import RedirectResponse
 import jwt
 from pydantic import BaseModel, EmailStr, Field
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -11,9 +12,10 @@ from app.core.config import settings
 from app.db.session import get_db
 from app.deps.auth import get_current_membership, get_current_user, require_roles
 from app.integrations import gmail
-from app.integrations.gmail import GmailError
+from app.integrations.gmail import GmailDeliveryUnknown, GmailError
 from app.models.gmail_connection import GmailConnection
 from app.models.gmail_send import GmailSend
+from app.models.gmail_template import GmailTemplate
 from app.models.membership import Membership
 from app.models.user import User
 
@@ -43,6 +45,21 @@ class GmailSendRequest(BaseModel):
     to: EmailStr
     subject: str = Field(min_length=1, max_length=250)
     body: str = Field(min_length=1, max_length=20000)
+
+
+class GmailTemplateCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    subject: str = Field(min_length=1, max_length=250)
+    body: str = Field(min_length=1, max_length=20000)
+
+
+class GmailTemplateRead(BaseModel):
+    model_config = {"from_attributes": True}
+    id: uuid.UUID
+    name: str
+    subject: str
+    body_text: str
+    created_at: datetime
 
 
 @router.get("/status", response_model=GmailStatus)
@@ -91,6 +108,39 @@ def callback(code: str | None = None, state: str | None = None, error: str | Non
         return RedirectResponse(redirect_base + "?integration=gmail&status=error", status_code=303)
 
 
+@router.get("/templates", response_model=list[GmailTemplateRead])
+def templates(membership: Membership = Depends(get_current_membership), db: Session = Depends(get_db)):
+    return list(db.scalars(select(GmailTemplate).where(
+        GmailTemplate.workspace_id == membership.workspace_id
+    ).order_by(GmailTemplate.name)).all())
+
+
+@router.post("/templates", response_model=GmailTemplateRead, status_code=201)
+def create_template(payload: GmailTemplateCreate, user: User = Depends(get_current_user),
+    membership: Membership = Depends(require_roles("owner", "admin", "member")), db: Session = Depends(get_db)):
+    template = GmailTemplate(workspace_id=membership.workspace_id, created_by_user_id=user.id,
+        name=payload.name.strip(), subject=payload.subject.strip(), body_text=payload.body)
+    db.add(template)
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="A template with this name already exists in the workspace") from exc
+    db.refresh(template)
+    return template
+
+
+@router.delete("/templates/{template_id}", status_code=204)
+def delete_template(template_id: uuid.UUID, membership: Membership = Depends(require_roles("owner", "admin", "member")),
+    db: Session = Depends(get_db)):
+    template = db.scalar(select(GmailTemplate).where(
+        GmailTemplate.id == template_id, GmailTemplate.workspace_id == membership.workspace_id))
+    if template is None:
+        raise HTTPException(status_code=404, detail="Email template not found")
+    db.delete(template)
+    db.commit()
+
+
 @router.get("/history", response_model=list[GmailSendHistoryRead])
 def history(limit: int = Query(default=25, ge=1, le=100),
             membership: Membership = Depends(get_current_membership), db: Session = Depends(get_db)):
@@ -115,11 +165,16 @@ def send(payload: GmailSendRequest,
     db.commit()
     try:
         message_id = gmail.send_email(db, connection, str(payload.to), payload.subject.strip(), payload.body)
+    except GmailDeliveryUnknown as exc:
+        record.status = "unknown"
+        record.error_message = str(exc)[:1000]
+        db.commit()
+        raise HTTPException(status_code=502, detail="Gmail delivery status is unknown. Check the Gmail Sent folder before retrying.") from exc
     except GmailError as exc:
         record.status = "failed"
         record.error_message = str(exc)[:1000]
         db.commit()
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise HTTPException(status_code=502, detail="Gmail could not send this message. Check the connection and send history.") from exc
     record.status = "sent"
     record.provider_message_id = message_id or None
     record.sent_at = datetime.now(timezone.utc)

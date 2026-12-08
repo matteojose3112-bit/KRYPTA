@@ -4,7 +4,7 @@
 
 KRYPTA is an integrated business operations and revenue automation platform. It brings customer relationships, sales execution, communication workflows, and business intelligence into one workspace.
 
-> **Status:** Active development. The live workspace dashboard, CRM and sales pipeline, multi-workspace access controls, revocable sessions, email verification and password recovery flows, durable queued automation engine, HubSpot OAuth/import, and Gmail OAuth/manual email sending are implemented. Production email delivery requires SMTP configuration; HubSpot authorization requires app credentials. KRYPTA has not yet been deployed.
+> **Status:** Active development. The live workspace dashboard, CRM and sales pipeline, multi-workspace access controls, revocable sessions, email verification and password recovery flows, durable queued automation engine, HubSpot OAuth/import, and Gmail OAuth/manual email sending, reusable templates and outbound send history are implemented. Production email delivery requires SMTP configuration; HubSpot authorization requires app credentials. KRYPTA has not yet been deployed.
 
 ## Current functionality
 
@@ -37,7 +37,7 @@ The overview dashboard now reads workspace-scoped KPIs, pipeline stage values, l
 | --- | --- | --- |
 | Lead generation | Capture and qualify demand | Lead intake, enrichment hooks, source attribution |
 | Sales pipeline | Move opportunities forward | Deals, stages, ownership, activity history |
-| Email follow-ups | Consistent communication | Gmail connection and manual sending delivered; templates, sequences and send history planned |
+| Email follow-ups | Consistent communication | Gmail connection, manual sending, reusable templates and send history delivered; sequences planned |
 | Business intelligence | Understand performance | KPI dashboards, conversion trends, revenue analytics |
 | Customer support | Keep customer work visible | Requests, priorities, assignment and response tracking |
 | Quotes & proposals | Manage commercial proposals | Quotes, line items, status, expiry and follow-up |
@@ -48,7 +48,7 @@ The overview dashboard now reads workspace-scoped KPIs, pipeline stage values, l
 ## Integrations
 
 - **HubSpot:** OAuth connection and one-way import of contacts into Leads and deals into the sales pipeline are implemented. The integration imports up to 1,000 records per object per run, resumes pagination on the next run, tracks remote object IDs to avoid duplicate imports, refreshes access tokens, and records sync runs. It does not yet push KRYPTA edits back to HubSpot.
-- **Gmail:** workspace-scoped Google OAuth connection, encrypted access/refresh token storage, automatic access-token refresh, connected-account status, and manual plain-text email sending are implemented. OAuth requires a Google Cloud OAuth client, enabled Gmail API, the `openid email` and `gmail.send` scopes, and a Fernet encryption key. Automated follow-up sequences, templates, attachments and send scheduling remain planned.
+- **Gmail:** workspace-scoped Google OAuth connection, encrypted access/refresh token storage, automatic access-token refresh, connected-account status, and manual plain-text email sending are implemented. OAuth requires a Google Cloud OAuth client, enabled Gmail API, the `openid email` and `gmail.send` scopes, and a Fernet encryption key. Automated follow-up sequences, attachments and send scheduling remain planned.
 - **Zapier webhooks:** event-driven connections to external tools.
 - **Google Sheets:** reporting exports and spreadsheet analysis.
 
@@ -154,8 +154,16 @@ All application routes are under `/api/v1`. Authenticated routes require `Author
 | POST | `/automations/runs/{id}/retry` | Requeue a failed execution |
 | GET | `/automations/queue` | Inspect queued and dead-letter jobs (owner/admin) |
 | POST | `/automations/queue/{id}/retry` | Retry a dead-letter job (owner/admin) |
-| GET | `/integrations/gmail/status` | Read workspace Gmail connection status |\n| GET | `/integrations/gmail/connect` | Start Google OAuth authorization (owner/admin) |\n| GET | `/integrations/gmail/callback` | Google OAuth redirect callback |\n| POST | `/integrations/gmail/send` | Send a plain-text email from the connected workspace inbox |
-| GET | `/integrations/gmail/history` | Read recent workspace send outcomes (without message bodies) |\n| DELETE | `/integrations/gmail/disconnect` | Remove stored Gmail credentials (owner/admin) |\n| GET | `/integrations/hubspot/status` | Read workspace connection status |
+| GET | `/integrations/gmail/status` | Read workspace Gmail connection status |
+| GET | `/integrations/gmail/connect` | Start Google OAuth authorization (owner/admin) |
+| GET | `/integrations/gmail/callback` | Google OAuth redirect callback |
+| POST | `/integrations/gmail/send` | Send a plain-text email from the connected workspace inbox |
+| GET | `/integrations/gmail/history` | List workspace-scoped outbound email history |
+| GET / POST | `/integrations/gmail/templates` | List or save reusable email templates |
+| DELETE | `/integrations/gmail/templates/{id}` | Delete a workspace email template |
+| GET | `/integrations/gmail/history` | Read recent workspace send outcomes (without message bodies) |
+| DELETE | `/integrations/gmail/disconnect` | Remove stored Gmail credentials (owner/admin) |
+| GET | `/integrations/hubspot/status` | Read workspace connection status |
 | GET | `/integrations/hubspot/connect` | Create OAuth authorization URL (owner/admin) |
 | GET | `/integrations/hubspot/callback` | OAuth redirect callback |
 | POST | `/integrations/hubspot/sync` | Import contacts and deals (owner/admin) |

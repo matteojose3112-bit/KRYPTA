@@ -7,6 +7,7 @@ from cryptography.fernet import Fernet
 from app.core.config import settings
 from app.integrations import gmail
 from app.models.gmail_connection import GmailConnection
+from app.models.gmail_template import GmailTemplate
 
 
 def test_gmail_status_is_unconfigured_by_default(client):
@@ -121,7 +122,46 @@ def test_gmail_send_failure_returns_provider_error(client, monkeypatch):
         "to": "customer@example.com", "subject": "Hello", "body": "Test"
     })
     assert response.status_code == 502
-    assert "provider unavailable" in response.json()["detail"]
+    assert "could not send this message" in response.json()["detail"].lower()
     history = client.get("/api/v1/integrations/gmail/history")
     assert history.status_code == 200
     assert history.json()[0]["status"] == "failed"
+    assert history.json()[0]["error_message"] == "provider unavailable"
+
+
+
+def test_gmail_templates_are_workspace_scoped_and_deduplicated(client):
+    payload = {"name": "Intro", "subject": "A quick introduction", "body": "Hello there."}
+    created = client.post("/api/v1/integrations/gmail/templates", json=payload)
+    assert created.status_code == 201, created.text
+    assert created.json()["name"] == "Intro"
+    assert created.json()["body_text"] == "Hello there."
+    duplicate = client.post("/api/v1/integrations/gmail/templates", json=payload)
+    assert duplicate.status_code == 409
+    listed = client.get("/api/v1/integrations/gmail/templates")
+    assert listed.status_code == 200
+    assert [item["name"] for item in listed.json()] == ["Intro"]
+    deleted = client.delete("/api/v1/integrations/gmail/templates/" + created.json()["id"])
+    assert deleted.status_code == 204
+    assert client.get("/api/v1/integrations/gmail/templates").json() == []
+
+
+def test_gmail_ambiguous_network_failure_is_not_marked_as_definite_failure(client, monkeypatch):
+    db = client.db_session_factory()
+    db.add(GmailConnection(
+        workspace_id=uuid.UUID(client.owner["active_workspace_id"]),
+        email_address="sender@example.com", access_token_encrypted="access",
+        refresh_token_encrypted="refresh", expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
+        scopes="https://www.googleapis.com/auth/gmail.send", status="connected",
+    ))
+    db.commit()
+    db.close()
+    monkeypatch.setattr(gmail, "send_email", lambda *args: (_ for _ in ()).throw(
+        gmail.GmailDeliveryUnknown("delivery status is unknown")))
+    response = client.post("/api/v1/integrations/gmail/send", json={
+        "to": "customer@example.com", "subject": "Hello", "body": "Test"
+    })
+    assert response.status_code == 502
+    assert "check the gmail sent folder" in response.json()["detail"].lower()
+    history = client.get("/api/v1/integrations/gmail/history")
+    assert history.json()[0]["status"] == "unknown"
