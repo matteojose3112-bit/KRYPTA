@@ -95,6 +95,12 @@ def test_gmail_send_records_last_sent_at(client, monkeypatch):
     saved = db.query(GmailConnection).one()
     assert saved.last_sent_at is not None
     db.close()
+    history = client.get("/api/v1/integrations/gmail/history")
+    assert history.status_code == 200
+    assert len(history.json()) == 1
+    assert history.json()[0]["status"] == "sent"
+    assert history.json()[0]["recipient"] == "customer@example.com"
+    assert "body" not in history.json()[0]
 
 
 def test_gmail_send_failure_returns_provider_error(client, monkeypatch):
@@ -116,3 +122,6 @@ def test_gmail_send_failure_returns_provider_error(client, monkeypatch):
     })
     assert response.status_code == 502
     assert "provider unavailable" in response.json()["detail"]
+    history = client.get("/api/v1/integrations/gmail/history")
+    assert history.status_code == 200
+    assert history.json()[0]["status"] == "failed"
