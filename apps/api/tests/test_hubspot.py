@@ -46,3 +46,49 @@ def test_hubspot_rejects_invalid_encryption_key(monkeypatch):
 def test_sync_requires_a_connected_hubspot_account(client):
     response = client.post("/api/v1/integrations/hubspot/sync")
     assert response.status_code == 409
+
+
+def test_hubspot_sync_imports_contacts_and_deals_idempotently(client, monkeypatch):
+    import uuid
+    from datetime import datetime, timedelta, timezone
+    from app.models.hubspot_connection import HubSpotConnection
+    from app.integrations import hubspot
+
+    db = client.db_session_factory()
+    workspace_id = uuid.UUID(client.owner["active_workspace_id"])
+    db.add(HubSpotConnection(
+        workspace_id=workspace_id, portal_id="12345",
+        access_token_encrypted="test-access", refresh_token_encrypted="test-refresh",
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=20),
+        scopes="crm.objects.contacts.read crm.objects.deals.read", status="connected"
+    ))
+    db.commit()
+    db.close()
+
+    monkeypatch.setattr(hubspot, "get_access_token", lambda db, connection: "mock-access-token")
+
+    def fake_pages(path, token, properties, max_pages=10):
+        if path.endswith("/contacts"):
+            return [{"id": "contact-1", "properties": {
+                "firstname": "Morgan", "lastname": "Lee", "email": "morgan@example.com",
+                "company": "Orbit Labs", "hs_lastmodifieddate": "2026-12-08T10:00:00Z"
+            }}]
+        return [{"id": "deal-1", "properties": {
+            "dealname": "Orbit annual contract", "amount": "18000", "dealstage": "stage-qual",
+            "deal_currency_code": "USD", "closedate": None, "hs_lastmodifieddate": "2026-12-08T10:00:00Z"
+        }}]
+
+    monkeypatch.setattr(hubspot, "_pages", fake_pages)
+    monkeypatch.setattr(hubspot, "_hubspot_get", lambda path, token, params=None: {
+        "results": [{"stages": [{"id": "stage-qual", "label": "Qualification",
+                                 "metadata": {"probability": "0.1", "isClosed": False}}]}]
+    })
+
+    first = client.post("/api/v1/integrations/hubspot/sync")
+    assert first.status_code == 200, first.text
+    assert first.json() == {"contacts_imported": 1, "deals_imported": 1, "skipped": 0}
+    second = client.post("/api/v1/integrations/hubspot/sync")
+    assert second.status_code == 200
+    assert len(client.get("/api/v1/leads").json()) == 1
+    assert len(client.get("/api/v1/deals").json()) == 1
+    assert len(client.get("/api/v1/integrations/hubspot/sync-runs").json()) == 2
