@@ -2,7 +2,6 @@ import re
 import uuid
 from datetime import datetime
 from typing import Literal
-
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 LeadStatus = Literal["new", "contacted", "qualified", "disqualified"]
@@ -22,6 +21,7 @@ class LeadCreate(BaseModel):
     source: str | None = Field(default=None, max_length=80)
     status: LeadStatus = "new"
     notes: str | None = Field(default=None, max_length=5000)
+    assigned_to_user_id: uuid.UUID | None = None
 
     @field_validator("first_name", "last_name", "email", mode="before")
     @classmethod
@@ -42,6 +42,7 @@ class LeadUpdate(BaseModel):
     source: str | None = Field(default=None, max_length=80)
     status: LeadStatus = Field(default=None)
     notes: str | None = Field(default=None, max_length=5000)
+    assigned_to_user_id: uuid.UUID | None = None
 
     @field_validator("first_name", "last_name", "email", mode="before")
     @classmethod
@@ -56,8 +57,10 @@ class LeadUpdate(BaseModel):
 
 class LeadRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-
     id: uuid.UUID
+    workspace_id: uuid.UUID
+    created_by_user_id: uuid.UUID | None
+    assigned_to_user_id: uuid.UUID | None
     first_name: str
     last_name: str
     email: str
