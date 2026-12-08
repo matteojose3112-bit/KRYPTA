@@ -27,7 +27,8 @@ def get_current_user(credentials: HTTPAuthorizationCredentials | None = Depends(
     except Exception:
         raise unauthorized
     session = db.get(AuthSession, session_id)
-    if session is None or session.user_id != user_id or session.revoked_at is not None:
+    if (session is None or session.user_id != user_id or session.revoked_at is not None
+            or session.workspace_id != uuid.UUID(payload["workspace_id"])):
         raise unauthorized
     if (session.expires_at.replace(tzinfo=session.expires_at.tzinfo or timezone.utc) <= datetime.now(timezone.utc)):
         raise unauthorized
