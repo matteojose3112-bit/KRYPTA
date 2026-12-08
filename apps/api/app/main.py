@@ -1,20 +1,23 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-
+from app.api.activities import router as activities_router
+from app.api.auth import router as auth_router
+from app.api.deals import router as deals_router
 from app.api.health import router as health_router
 from app.api.leads import router as leads_router
+from app.api.workspaces import router as workspaces_router
 from app.core.config import settings
 
-app = FastAPI(title=settings.app_name, description="KRYPTA business operations platform API", version="0.2.0")
+app = FastAPI(title=settings.app_name, description="KRYPTA business operations platform API", version="0.3.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Authorization", "Content-Type", "X-Workspace-ID"],
 )
-app.include_router(health_router, prefix=settings.api_v1_prefix)
-app.include_router(leads_router, prefix=settings.api_v1_prefix)
+for router in (health_router, auth_router, workspaces_router, leads_router, deals_router, activities_router):
+    app.include_router(router, prefix=settings.api_v1_prefix)
 
 
 @app.get("/", include_in_schema=False)
