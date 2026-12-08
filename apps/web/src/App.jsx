@@ -78,7 +78,7 @@ function AuthPage({ onAuthenticated }) {
       if (mode === "register") { path = "/api/v1/auth/register"; payload = { email: form.email, password: form.password, full_name: form.full_name, workspace_name: form.workspace_name }; }
       if (mode === "forgot") { path = "/api/v1/auth/forgot-password"; payload = { email: form.email }; }
       if (mode === "reset") { path = "/api/v1/auth/reset-password"; payload = { token: recoveryToken, new_password: form.new_password }; }
-      const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), credentials: "same-origin" });
+      const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), credentials: "include" });
       const data = await response.json();
       if (!response.ok) throw new Error(Array.isArray(data.detail) ? data.detail.map(x => x.msg).join(", ") : data.detail || "Unable to continue.");
       if (mode === "login" || mode === "register") {
@@ -396,7 +396,7 @@ export default function App() {
   }
   function logout(){
     const current = sessionStorage.getItem("krypta_token");
-    fetch("/api/v1/auth/logout", { method: "POST", headers: current ? { Authorization: `Bearer ${current}` } : {}, credentials: "same-origin" }).catch(()=>{});
+    fetch("/api/v1/auth/logout", { method: "POST", headers: current ? { Authorization: `Bearer ${current}` } : {}, credentials: "include" }).catch(()=>{});
     sessionStorage.removeItem("krypta_token");sessionStorage.removeItem("krypta_workspace");
     setToken("");setUser(null);setWorkspaces([]);setWorkspaceId("");
   }
