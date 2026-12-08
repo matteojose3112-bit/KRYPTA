@@ -4,7 +4,7 @@ async function securityFetch(path, options = {}) {
   const token = sessionStorage.getItem("krypta_token");
   const headers = { ...(options.headers || {}) };
   if (token) headers.Authorization = `Bearer ${token}`;
-  const response = await fetch(path, { ...options, headers, credentials: "same-origin" });
+  const response = await fetch(path, { ...options, headers, credentials: "include" });
   if (!response.ok) {
     let message = "Unable to update account security.";
     try { message = (await response.json()).detail || message; } catch {}
