@@ -13,6 +13,7 @@ Browser -> React + Vite (apps/web)
              +-- Authentication and workspace authorization
              +-- CRM: leads, ownership and activity
              +-- Revenue: pipeline stages and deals
+             +-- Dashboard: workspace-scoped KPI aggregation and date windows
              +-- Integration adapters
              |     +-- HubSpot OAuth, token refresh and CRM import
              |     +-- Gmail / Zapier / Sheets (planned)
@@ -35,6 +36,7 @@ Browser -> React + Vite (apps/web)
 - **Pipeline stage:** workspace-specific ordered stage with probability and won/lost flags.
 - **Deal:** workspace-scoped opportunity linked optionally to a lead, stage and owner.
 - **Activity:** append-only workspace-scoped event for lead and deal changes.
+- **Dashboard summary:** derived workspace-scoped metrics; pipeline amounts are grouped by currency and never summed across currencies.
 - **HubSpot connection:** one encrypted OAuth installation per workspace.
 - **HubSpot object map:** unique workspace/object/remote-ID mapping for idempotent imports.
 - **Integration sync run:** status, counts and errors for each import execution.
@@ -68,6 +70,7 @@ The browser currently stores the KRYPTA access token in session storage. HubSpot
 - Workspace-aware endpoints accept `X-Workspace-ID`, which is checked against membership; the token's workspace is the default.
 - Validate cross-workspace relationships before writes.
 - Record CRM changes in the activity stream without logging credentials or sensitive message bodies.
+- Dashboard aggregation must apply the authorized workspace to every source query and must keep monetary totals separated by currency.
 - HubSpot OAuth uses the date-versioned token endpoint; provider tokens never leave the API.
 - HubSpot sync uses remote-ID mappings and bounded pagination; initial sync is one-way into KRYPTA.
 
