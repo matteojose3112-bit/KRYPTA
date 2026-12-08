@@ -106,7 +106,7 @@ export default function DashboardPage({ workspaceId, onNavigate }) {
             <div className="dashboard-state"><b>No opportunities yet</b><span>Create a deal to see its value and stage distribution here.</span><button className="text-link" onClick={() => onNavigate("Sales pipeline")}>Create an opportunity →</button></div> :
             <div className="stage-performance">{data.deal_stages.map(stage => <div className="stage-performance-row" key={stage.id}>
               <div className="stage-performance-heading"><strong>{stage.name}</strong><span>{stage.deal_count} {stage.deal_count === 1 ? "deal" : "deals"}</span></div>
-              <div className="stage-track"><i style={{ width: `${Math.max(0, Math.min(100, data.open_deals_count ? (stage.deal_count / Math.max(data.open_deals_count, 1)) * 100 : 0))}%` }} /></div>
+              <div className="stage-track"><i style={{ width: `${Math.max(0, Math.min(100, data.deal_stages.reduce((total, item) => total + item.deal_count, 0) ? (stage.deal_count / data.deal_stages.reduce((total, item) => total + item.deal_count, 0)) * 100 : 0))}%` }} /></div>
               <small>{moneyRows(stage.value_by_currency)}</small>
             </div>)}</div>}
         <div className="dashboard-footnote">Pipeline value excludes deals in won or lost stages. Amounts remain separated by currency.</div>
