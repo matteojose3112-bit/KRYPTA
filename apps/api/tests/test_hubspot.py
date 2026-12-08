@@ -67,16 +67,21 @@ def test_hubspot_sync_imports_contacts_and_deals_idempotently(client, monkeypatc
 
     monkeypatch.setattr(hubspot, "get_access_token", lambda db, connection: "mock-access-token")
 
-    def fake_pages(path, token, properties, max_pages=10):
-        if path.endswith("/contacts"):
-            return [{"id": "contact-1", "properties": {
+    seen_cursors = {"contacts": [], "deals": []}
+    def fake_pages(path, token, properties, after=None, max_pages=10):
+        key = "contacts" if path.endswith("/contacts") else "deals"
+        seen_cursors[key].append(after)
+        if key == "contacts":
+            records = [{"id": "contact-1", "properties": {
                 "firstname": "Morgan", "lastname": "Lee", "email": "morgan@example.com",
                 "company": "Orbit Labs", "hs_lastmodifieddate": "2026-12-08T10:00:00Z"
             }}]
-        return [{"id": "deal-1", "properties": {
-            "dealname": "Orbit annual contract", "amount": "18000", "dealstage": "stage-qual",
-            "deal_currency_code": "USD", "closedate": None, "hs_lastmodifieddate": "2026-12-08T10:00:00Z"
-        }}]
+        else:
+            records = [{"id": "deal-1", "properties": {
+                "dealname": "Orbit annual contract", "amount": "18000", "dealstage": "stage-qual",
+                "deal_currency_code": "USD", "closedate": None, "hs_lastmodifieddate": "2026-12-08T10:00:00Z"
+            }}]
+        return records, f"next-{key}" if after is None else None
 
     monkeypatch.setattr(hubspot, "_pages", fake_pages)
     monkeypatch.setattr(hubspot, "_hubspot_get", lambda path, token, params=None: {
@@ -92,3 +97,4 @@ def test_hubspot_sync_imports_contacts_and_deals_idempotently(client, monkeypatc
     assert len(client.get("/api/v1/leads").json()) == 1
     assert len(client.get("/api/v1/deals").json()) == 1
     assert len(client.get("/api/v1/integrations/hubspot/sync-runs").json()) == 2
+    assert seen_cursors == {"contacts": [None, "next-contacts"], "deals": [None, "next-deals"]}
