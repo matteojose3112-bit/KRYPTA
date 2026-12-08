@@ -384,7 +384,12 @@ export default function App() {
     sessionStorage.setItem("krypta_workspace",data.active_workspace_id);
     setToken(data.access_token);setUser(data.user);setWorkspaces(data.workspaces);setWorkspaceId(data.active_workspace_id);
   }
-  function logout(){sessionStorage.removeItem("krypta_token");sessionStorage.removeItem("krypta_workspace");setToken("");setUser(null);setWorkspaces([]);setWorkspaceId("");}
+  function logout(){
+    const current = sessionStorage.getItem("krypta_token");
+    fetch("/api/v1/auth/logout", { method: "POST", headers: current ? { Authorization: `Bearer ${current}` } : {}, credentials: "same-origin" }).catch(()=>{});
+    sessionStorage.removeItem("krypta_token");sessionStorage.removeItem("krypta_workspace");
+    setToken("");setUser(null);setWorkspaces([]);setWorkspaceId("");
+  }
   useEffect(()=>{
     if(!token){setAuthLoading(false);return;}
     let mounted=true;
@@ -426,7 +431,7 @@ export default function App() {
     <main className="main">
       <header className="topbar"><div className="crumb">Workspace <span>/</span> <b>{active}</b></div><div className="top-actions"><select className="workspace-switch" aria-label="Switch workspace" value={workspaceId} onChange={e=>changeWorkspace(e.target.value)}>{workspaces.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select><span className={"api-status "+api}><i/>{api==="connected"?"API connected":api==="checking"?"Checking API":"API offline"}</span><button className="filter" onClick={logout}>Sign out</button></div></header>
       <div className="page">
-        {active==="Leads"?<LeadsPage workspaceId={workspaceId}/>:active==="Sales pipeline"?<PipelinePage workspaceId={workspaceId}/>:active==="Team & access"?<TeamPage workspace={workspace} onWorkspaceCreated={createWorkspace} user={user}/>:active==="Integrations"?<HubSpotPage workspaceId={workspaceId} role={workspace?.role}/>:<DashboardPage workspaceId={workspaceId} onNavigate={setActive}/> }
+        {active==="Leads"?<LeadsPage workspaceId={workspaceId}/>:active==="Sales pipeline"?<PipelinePage workspaceId={workspaceId}/>:active==="Team & access"?<TeamPage workspace={workspace} onWorkspaceCreated={createWorkspace} user={user}/>:active==="Integrations"?<HubSpotPage workspaceId={workspaceId} role={workspace?.role}/>:active==="Account security"?<SecurityPage onLogout={logout}/>:<DashboardPage workspaceId={workspaceId} onNavigate={setActive}/> }
       </div>
     </main>
   </div>;
