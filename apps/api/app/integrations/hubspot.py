@@ -161,7 +161,7 @@ def _upsert_contacts(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, 
             lead = Lead(workspace_id=workspace_id, created_by_user_id=actor_id,
                         first_name=(props.get("firstname") or "HubSpot").strip()[:80],
                         last_name=(props.get("lastname") or "Contact").strip()[:80],
-                        email=email, company=(props.get("company") or None), source="HubSpot", status="new")
+                        email=email, company=(props.get("company") or None)[:160] if props.get("company") else None, source="HubSpot", status="new")
             db.add(lead)
             db.flush()
         else:
@@ -227,6 +227,9 @@ def _upsert_deals(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, tok
             amount = Decimal(props.get("amount") or "0")
             if amount < 0:
                 amount = Decimal("0")
+            if amount > Decimal("999999999999.99"):
+                skipped += 1
+                continue
         except (InvalidOperation, TypeError):
             amount = Decimal("0")
         close_date = None
