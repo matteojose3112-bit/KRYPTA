@@ -1,0 +1,42 @@
+import { useEffect, useState } from "react";
+
+const groups = [
+  { title: "WORKSPACE", items: [["Overview","◫"],["Leads","⌁"],["Sales pipeline","⇢"],["Customers","◎"]] },
+  { title: "OPERATIONS", items: [["Inbox & follow-ups","↗"],["Support","◌"],["Quotes","▤"],["Campaigns","◈"]] },
+  { title: "INTELLIGENCE", items: [["Analytics","⌁"],["Reports","▥"],["Automations","ϟ"],["Integrations","⛓"]] }
+];
+const metrics = [["Pipeline value","$284,500","+12.8%","↗"],["Open opportunities","48","+6.2%","◈"],["New leads","126","+18.4%","⌁"],["Win rate","32.6%","+4.1%","◎"]];
+const activity = [["JM","Jordan Mitchell","moved a deal to Proposal","12 min ago","violet"],["AS","Avery Stone","added a new lead","38 min ago","blue"],["RK","Riley Kim","sent a follow-up email","1 hr ago","amber"],["TC","Taylor Chen","closed a support request","2 hrs ago","green"]];
+
+export default function App() {
+  const [active,setActive] = useState("Overview");
+  const [api,setApi] = useState("checking");
+  useEffect(() => {
+    let mounted = true;
+    fetch("/api/v1/health").then(r => r.ok ? r.json() : Promise.reject())
+      .then(() => mounted && setApi("connected"))
+      .catch(() => mounted && setApi("offline"));
+    return () => { mounted = false; };
+  }, []);
+  return <div className="shell">
+    <aside className="sidebar">
+      <a className="brand" href="#"><span className="brand-mark">K</span><span className="brand-name">KRYPTA<span>.</span></span></a>
+      <div className="workspace"><b>N</b><span><strong>Northstar Studio</strong><small>Workspace</small></span><i>⌄</i></div>
+      <nav>{groups.map(group=><section className="nav-group" key={group.title}><h3>{group.title}</h3>{group.items.map(([label,icon])=><button key={label} className={active===label?"nav-link selected":"nav-link"} onClick={()=>setActive(label)}><span>{icon}</span>{label}{label==="Inbox & follow-ups"&&<em>4</em>}</button>)}</section>)}</nav>
+      <div className="sidebar-bottom"><div className="brand-note"><b>✦</b><strong>Your command center.</strong><p>One clear view of the work moving your business forward.</p></div><div className="user-row"><b>MJ</b><span><strong>Workspace admin</strong><small>Admin account</small></span><i>···</i></div></div>
+    </aside>
+    <main className="main">
+      <header className="topbar"><div className="crumb">Workspace <span>/</span> <b>{active}</b></div><div className="top-actions"><span className={"api-status "+api}><i/>{api==="connected"?"API connected":api==="checking"?"Checking API":"API offline"}</span><button aria-label="Notifications" className="bell">♧</button><b className="user-avatar">MJ</b></div></header>
+      <div className="page">
+        <section className="welcome"><div><p className="eyebrow">MONDAY, DECEMBER 8, 2026 <i/></p><h1>Your business,<br/> in focus.</h1><p className="muted">Here's what's happening across your workspace.</p></div><button className="primary" onClick={()=>setActive("Leads")}><span>＋</span> Add new lead</button></section>
+        <section className="metrics">{metrics.map(([label,value,change,icon])=><article className="metric" key={label}><div className="metric-label">{label}<i>{icon}</i></div><strong>{value}</strong><small><b>{change}</b> vs. previous period</small></article>)}</section>
+        <section className="middle">
+          <article className="panel pipeline"><div className="panel-head"><div><p className="eyebrow">REVENUE OVERVIEW</p><h2>Pipeline performance</h2></div><button className="filter">Last 30 days⌄</button></div><div className="chart-total"><strong>$284,500</strong><b>↗ 12.8%</b><small>total pipeline value</small></div><div className="chart-area"><div className="y-labels"><span>$300k</span><span>$200k</span><span>$100k</span><span>$0</span></div><svg viewBox="0 0 680 190" preserveAspectRatio="none" role="img" aria-label="Illustrative pipeline trend"><defs><linearGradient id="fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#9a83ff" stopOpacity=".25"/><stop offset="100%" stopColor="#9a83ff" stopOpacity="0"/></linearGradient></defs>{[15,65,115,165].map(y=><line key={y} x1="0" x2="680" y1={y} y2={y} className="gridline"/>)}<path d="M0 142 C35 133 44 145 80 120 S132 110 160 120 S210 82 244 93 S291 105 326 74 S379 88 410 65 S455 74 490 49 S544 66 570 38 S630 52 680 17 L680 180 L0 180Z" fill="url(#fill)"/><path d="M0 142 C35 133 44 145 80 120 S132 110 160 120 S210 82 244 93 S291 105 326 74 S379 88 410 65 S455 74 490 49 S544 66 570 38 S630 52 680 17" className="trend"/><circle cx="680" cy="17" r="5" className="point"/></svg></div><div className="x-labels"><span>Nov 10</span><span>Nov 15</span><span>Nov 20</span><span>Nov 25</span><span>Nov 30</span><span>Dec 8</span></div><p className="demo-note">Illustrative preview data · connect your CRM to see live performance</p></article>
+          <article className="panel activity"><div className="panel-head"><div><p className="eyebrow">WORKSPACE PULSE</p><h2>Recent activity</h2></div><button className="filter">···</button></div><div className="activity-list">{activity.map(([initials,name,action,time,color])=><div className="activity-row" key={name}><b className={"initials "+color}>{initials}</b><span><p><strong>{name}</strong> {action}</p><small>{time}</small></span></div>)}</div><button className="text-link" onClick={()=>setActive("Reports")}>View activity log →</button></article>
+        </section>
+        <section className="bottom"><article className="panel integrations"><div><p className="eyebrow">CONNECTED WORKSPACE</p><h2>Your tools. One system.</h2><p className="muted">Bring customer data and everyday workflows into one operating view.</p></div><div className="connectors"><div><b className="hub">●</b><span><strong>HubSpot</strong><small>CRM connection</small></span><em>Planned</em></div><div><b className="gmail">M</b><span><strong>Gmail</strong><small>Email workflows</small></span><em>Planned</em></div><div><b className="sheets">▦</b><span><strong>Google Sheets</strong><small>Reporting data</small></span><em>Planned</em></div></div></article><article className="panel automation"><b className="bolt">ϟ</b><div><p className="eyebrow">AUTOMATION ENGINE</p><h2>Make busywork disappear.</h2><p className="muted">Build connected workflows that keep your team moving. Automation controls are planned for a future release.</p><button className="text-link" onClick={()=>setActive("Automations")}>Explore automations →</button></div></article></section>
+        <footer><span>© 2026 KRYPTA</span><span>BUILD SMARTER. OPERATE BETTER.</span><span>FOUNDATION PREVIEW · DEMO DATA</span></footer>
+      </div>
+    </main>
+  </div>;
+}
