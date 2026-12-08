@@ -39,3 +39,15 @@ class AuthResponse(BaseModel):
     user: UserSummary
     workspaces: list[WorkspaceSummary]
     active_workspace_id: uuid.UUID
+
+
+class EmailRequest(BaseModel):
+    email: EmailStr
+
+
+class TokenRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=256)
+
+
+class ResetPasswordRequest(TokenRequest):
+    new_password: str = Field(min_length=10, max_length=128)
