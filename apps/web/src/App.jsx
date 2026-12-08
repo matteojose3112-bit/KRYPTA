@@ -8,6 +8,22 @@ const groups = [
   { title: "INTELLIGENCE", items: [["Analytics","⌁"],["Reports","▥"],["Automations","ϟ"],["Integrations","⛓"]] }
 ];
 
+let refreshInFlight = null;
+async function refreshAccessToken() {
+  if (!refreshInFlight) {
+    refreshInFlight = fetch("/api/v1/auth/refresh", { method: "POST", credentials: "include" })
+      .then(async response => {
+        if (!response.ok) return false;
+        const data = await response.json();
+        if (data.access_token) sessionStorage.setItem("krypta_token", data.access_token);
+        return Boolean(data.access_token);
+      })
+      .catch(() => false)
+      .finally(() => { refreshInFlight = null; });
+  }
+  return refreshInFlight;
+}
+
 async function apiFetch(path, options = {}) {
   const send = () => {
     const token = sessionStorage.getItem("krypta_token");
@@ -20,14 +36,7 @@ async function apiFetch(path, options = {}) {
   };
   let response = await send();
   if (response.status === 401 && !path.includes("/auth/refresh") && !path.includes("/auth/login")) {
-    try {
-      const refreshed = await fetch("/api/v1/auth/refresh", { method: "POST", credentials: "include" });
-      if (refreshed.ok) {
-        const data = await refreshed.json();
-        if (data.access_token) sessionStorage.setItem("krypta_token", data.access_token);
-        response = await send();
-      }
-    } catch {}
+    if (await refreshAccessToken()) response = await send();
   }
   return response;
 }
