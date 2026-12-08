@@ -5,6 +5,12 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 ## [Unreleased]
 
 ### Added
+- Workspace-scoped automation rules with lead/deal event triggers, conditions, and allowlisted activity/status/assignment actions.
+- Persisted automation execution history with success/skipped/failed states, error details, attempt counts and manual retry.
+- Automations workspace interface for creating, pausing, activating, deleting and monitoring workflows.
+- Event dispatch integrated into lead creation/status updates and deal creation/stage changes.
+- Alembic migration for automation definitions and execution records.
+- API tests for automation event execution, condition filtering and workspace scoping.
 - Rotating refresh sessions stored as hashes, delivered through HttpOnly cookies, with current-session and all-session revocation.
 - Short-lived access tokens bound to persistent sessions and checked against revocation on every authenticated request.
 - One-time, expiring email verification and password-reset tokens with SMTP delivery.
@@ -39,7 +45,7 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 ### Changed
 - Replaced the illustrative dashboard with workspace-scoped live CRM metrics and date filters.
 - Updated README, architecture and roadmap to reflect the delivered dashboard and authentication/security foundation.
-- API version updated to 0.4.0.
+- API version updated to 0.6.0 with Sprint 3 automation endpoints.
 
 ### Security notes
 - Short-lived access tokens are held in browser session storage; rotating refresh credentials are HttpOnly cookies and are stored only as hashes in the database.
