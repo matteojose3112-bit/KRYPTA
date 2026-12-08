@@ -13,7 +13,7 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [x] Add local SQLite quick-start and PostgreSQL configuration.
 
 ## Phase 1 — Core platform
-**Status: In progress**
+**Status: Core platform delivered; operational hardening remains**
 - [x] Define user accounts and registration/login.
 - [x] Implement signed bearer-token authentication and current-user endpoint.
 - [x] Define workspaces, memberships and owner/admin/member/viewer roles.
@@ -26,7 +26,7 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [x] Add one-time email verification and password reset tokens with expiry.
 - [x] Add database-backed login throttling by IP and normalized account identifier.
 - [x] Add production configuration guards for HTTPS, JWT strength, SMTP and mandatory email verification.
-- [ ] Add structured logging, broader security review and browser end-to-end test coverage.
+- [ ] Add structured logging, broader independent security review and browser end-to-end test coverage.
 - [x] Add dashboard API tests for persisted KPI calculations, date filters and workspace isolation.
 
 ## Phase 2 — CRM and revenue workflow
@@ -68,6 +68,7 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [ ] Add rate limits, webhook verification, secret rotation and retention policies.
 - [ ] Add end-to-end tests for critical workflows and integration failures.
 - [ ] Add observability, backups, deployment and rollback runbooks.
+- [ ] Configure a transactional email/SMTP provider and verify signup, email verification, password reset and delivery behavior.
 - [ ] Deploy staging on Render and validate production readiness.
 - [ ] Publish user documentation and a clearly labelled demo workspace.
 
