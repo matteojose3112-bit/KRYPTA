@@ -5,6 +5,14 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 ## [Unreleased]
 
 ### Added
+- Rotating refresh sessions stored as hashes, delivered through HttpOnly cookies, with current-session and all-session revocation.
+- Short-lived access tokens bound to persistent sessions and checked against revocation on every authenticated request.
+- One-time, expiring email verification and password-reset tokens with SMTP delivery.
+- Password resets revoke all active sessions; workspace switching rotates and revokes the previous session.
+- Database-backed login throttling by IP and account identifier with retry guidance.
+- Account security screen for reviewing and revoking active sessions.
+- Frontend recovery, verification and automatic access-token refresh flows.
+- Production configuration guards requiring strong JWT secrets, HTTPS origins, HTTPS web URL, SMTP delivery and mandatory email verification.
 - Workspace-scoped dashboard summary endpoint with period filters and real CRM KPI aggregation.
 - Live overview UI for pipeline value by currency, open opportunities, lead counts, win rate, stage distribution, lead status and recent activity.
 - Dashboard loading, error, retry and empty states with responsive layout.
