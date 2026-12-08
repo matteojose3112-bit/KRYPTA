@@ -1,5 +1,5 @@
 import uuid
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.db.session import get_db
@@ -11,8 +11,14 @@ from app.models.membership import Membership
 from app.models.pipeline_stage import PipelineStage
 from app.models.user import User
 from app.schemas.deal import DealCreate, DealRead, DealUpdate, StageRead
+from app.services.automation_engine import dispatch_event
 
 router = APIRouter(tags=["sales pipeline"])
+
+
+def _deal_event_data(deal: Deal) -> dict:
+    return {"id": deal.id, "title": deal.title, "amount": str(deal.amount), "currency": deal.currency,
+            "stage_id": deal.stage_id, "lead_id": deal.lead_id, "owner_user_id": deal.owner_user_id}
 
 
 @router.get("/pipeline/stages", response_model=list[StageRead])
@@ -54,6 +60,7 @@ def create_deal(payload: DealCreate, user: User = Depends(get_current_user),
     db.add(deal); db.flush()
     db.add(Activity(workspace_id=membership.workspace_id, actor_user_id=user.id, entity_type="deal",
                     entity_id=deal.id, action="created", summary=f"Created deal {deal.title}"))
+    dispatch_event(db, membership.workspace_id, "deal.created", "deal", _deal_event_data(deal))
     db.commit(); db.refresh(deal)
     return deal
 
@@ -70,11 +77,16 @@ def update_deal(deal_id: uuid.UUID, payload: DealUpdate, user: User = Depends(ge
     lead_id = changes.get("lead_id", deal.lead_id)
     owner_id = changes.get("owner_user_id", deal.owner_user_id)
     _validate_refs(db, membership.workspace_id, stage_id, lead_id, owner_id)
+    previous_stage = deal.stage_id
     for field, value in changes.items():
         setattr(deal, field, value)
     db.add(Activity(workspace_id=membership.workspace_id, actor_user_id=user.id, entity_type="deal",
                     entity_id=deal.id, action="updated", summary=f"Updated deal {deal.title}",
                     details={"changed": list(changes)}))
+    if "stage_id" in changes and previous_stage != deal.stage_id:
+        event_data = _deal_event_data(deal)
+        event_data["previous_stage_id"] = previous_stage
+        dispatch_event(db, membership.workspace_id, "deal.stage_changed", "deal", event_data)
     db.commit(); db.refresh(deal)
     return deal
 
@@ -83,7 +95,6 @@ def update_deal(deal_id: uuid.UUID, payload: DealUpdate, user: User = Depends(ge
 def delete_deal(deal_id: uuid.UUID, user: User = Depends(get_current_user),
                 membership: Membership = Depends(require_roles("owner", "admin", "member")),
                 db: Session = Depends(get_db)):
-    from fastapi import Response
     deal = db.scalar(select(Deal).where(Deal.id == deal_id, Deal.workspace_id == membership.workspace_id))
     if deal is None:
         raise HTTPException(status_code=404, detail="Deal not found")
