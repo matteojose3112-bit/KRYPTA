@@ -124,7 +124,7 @@ All application routes are under `/api/v1`. Authenticated routes require `Author
 | GET | `/integrations/hubspot/callback` | OAuth redirect callback |
 | POST | `/integrations/hubspot/sync` | Import contacts and deals (owner/admin) |
 | GET | `/integrations/hubspot/sync-runs` | List sync history |
-| DELETE | `/integrations/hubspot/disconnect` | Revoke and remove stored connection (owner/admin) |
+| DELETE | `/integrations/hubspot/disconnect` | Remove stored connection and attempt remote revocation (owner/admin) |
 
 Lead statuses: `new`, `contacted`, `qualified`, `disqualified`. Workspace roles: `owner`, `admin`, `member`, `viewer`. Viewers have read-only CRM access; members can edit CRM records; admins can manage team members; owners retain ownership controls.
 
