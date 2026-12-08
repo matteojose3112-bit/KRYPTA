@@ -22,9 +22,11 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [x] Add lead creator/assignee ownership and activity history.
 - [x] Add audit events for lead and deal lifecycle changes.
 - [x] Add API tests for authentication, role permissions, tenant isolation and CRM flows.
-- [ ] Add token refresh/revocation, email verification and password reset.
-- [ ] Add login rate limiting, structured logging and security review.
-- [ ] Add browser end-to-end test coverage.
+- [x] Add rotating refresh tokens in HttpOnly cookies and database-backed session revocation.
+- [x] Add one-time email verification and password reset tokens with expiry.
+- [x] Add database-backed login throttling by IP and normalized account identifier.
+- [x] Add production configuration guards for HTTPS, JWT strength, SMTP and mandatory email verification.
+- [ ] Add structured logging, broader security review and browser end-to-end test coverage.
 - [x] Add dashboard API tests for persisted KPI calculations, date filters and workspace isolation.
 
 ## Phase 2 — CRM and revenue workflow

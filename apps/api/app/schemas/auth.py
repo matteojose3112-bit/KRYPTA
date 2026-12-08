@@ -29,11 +29,26 @@ class UserSummary(BaseModel):
     id: uuid.UUID
     email: EmailStr
     full_name: str
+    email_verified: bool = False
 
 
 class AuthResponse(BaseModel):
-    access_token: str
+    access_token: str | None = None
+    email_verified: bool = False
+    verification_required: bool = False
     token_type: str = "bearer"
     user: UserSummary
     workspaces: list[WorkspaceSummary]
     active_workspace_id: uuid.UUID
+
+
+class EmailRequest(BaseModel):
+    email: EmailStr
+
+
+class TokenRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=256)
+
+
+class ResetPasswordRequest(TokenRequest):
+    new_password: str = Field(min_length=10, max_length=128)

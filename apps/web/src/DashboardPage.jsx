@@ -6,7 +6,16 @@ async function dashboardFetch(path) {
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   if (workspace) headers["X-Workspace-ID"] = workspace;
-  const response = await fetch(path, { headers });
+  let response = await fetch(path, { headers, credentials: "include" });
+  if (response.status === 401) {
+    const refreshed = await fetch("/api/v1/auth/refresh", { method: "POST", credentials: "include" }).catch(() => null);
+    if (refreshed?.ok) {
+      const session = await refreshed.json();
+      if (session.access_token) sessionStorage.setItem("krypta_token", session.access_token);
+      const retryHeaders = { ...headers, Authorization: `Bearer ${session.access_token}` };
+      response = await fetch(path, { headers: retryHeaders, credentials: "include" });
+    }
+  }
   if (!response.ok) {
     let detail = "Unable to load dashboard data.";
     try {

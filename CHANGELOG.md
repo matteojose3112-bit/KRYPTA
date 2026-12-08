@@ -5,12 +5,19 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 ## [Unreleased]
 
 ### Added
+- Rotating refresh sessions stored as hashes, delivered through HttpOnly cookies, with current-session and all-session revocation.
+- Short-lived access tokens bound to persistent sessions and checked against revocation on every authenticated request.
+- One-time, expiring email verification and password-reset tokens with SMTP delivery.
+- Password resets revoke all active sessions; workspace switching rotates and revokes the previous session.
+- Database-backed login throttling by IP and account identifier with retry guidance.
+- Account security screen for reviewing and revoking active sessions.
+- Frontend recovery, verification and automatic access-token refresh flows.
+- Production configuration guards requiring strong JWT secrets, HTTPS origins, HTTPS web URL, SMTP delivery and mandatory email verification.
 - Workspace-scoped dashboard summary endpoint with period filters and real CRM KPI aggregation.
 - Live overview UI for pipeline value by currency, open opportunities, lead counts, win rate, stage distribution, lead status and recent activity.
 - Dashboard loading, error, retry and empty states with responsive layout.
 - API tests for dashboard calculations, period validation and workspace isolation.
 
-### Added
 - HubSpot OAuth connection flow using HubSpot's date-versioned OAuth token endpoint.
 - Fernet encryption for HubSpot access and refresh tokens at rest.
 - Automatic HubSpot access-token refresh and connection status endpoint.
@@ -36,8 +43,10 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 - README, architecture and roadmap updated for the first secure CRM/revenue workflow.
 
 ### Security notes
-- Bearer tokens are held in browser session storage and expire after the configured access-token lifetime.
-- Token revocation/refresh, email verification, password reset and login rate limiting are not implemented yet.
+- Short-lived access tokens are held in browser session storage; rotating refresh credentials are HttpOnly cookies and are stored only as hashes in the database.
+- Session revocation is enforced by checking the session record on authenticated requests. Password reset revokes every active session.
+- Email verification is mandatory in production; SMTP must be configured before deployment.
+- Login throttling is database-backed and shared across API workers.
 - Team members must already have a KRYPTA account before being added to a workspace.
 - HubSpot OAuth connection, encrypted token storage, automatic refresh and one-way contacts/deals import are implemented. Live authorization requires app credentials.
 - Gmail, Zapier and Google Sheets integrations remain planned.

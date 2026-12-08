@@ -1,20 +1,44 @@
 import { useEffect, useMemo, useState } from "react";
 import DashboardPage from "./DashboardPage.jsx";
+import SecurityPage from "./SecurityPage.jsx";
 
 const groups = [
-  { title: "WORKSPACE", items: [["Overview","◫"],["Leads","⌁"],["Sales pipeline","⇢"],["Team & access","◎"]] },
+  { title: "WORKSPACE", items: [["Overview","◫"],["Leads","⌁"],["Sales pipeline","⇢"],["Team & access","◎"],["Account security","⛨"]] },
   { title: "OPERATIONS", items: [["Inbox & follow-ups","↗"],["Support","◌"],["Quotes","▤"],["Campaigns","◈"]] },
   { title: "INTELLIGENCE", items: [["Analytics","⌁"],["Reports","▥"],["Automations","ϟ"],["Integrations","⛓"]] }
 ];
 
+let refreshInFlight = null;
+async function refreshAccessToken() {
+  if (!refreshInFlight) {
+    refreshInFlight = fetch("/api/v1/auth/refresh", { method: "POST", credentials: "include" })
+      .then(async response => {
+        if (!response.ok) return false;
+        const data = await response.json();
+        if (data.access_token) sessionStorage.setItem("krypta_token", data.access_token);
+        return Boolean(data.access_token);
+      })
+      .catch(() => false)
+      .finally(() => { refreshInFlight = null; });
+  }
+  return refreshInFlight;
+}
+
 async function apiFetch(path, options = {}) {
-  const token = sessionStorage.getItem("krypta_token");
-  const workspace = sessionStorage.getItem("krypta_workspace");
-  const headers = { ...(options.headers || {}) };
-  if (token) headers.Authorization = `Bearer ${token}`;
-  if (workspace) headers["X-Workspace-ID"] = workspace;
-  if (options.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
-  return fetch(path, { ...options, headers });
+  const send = () => {
+    const token = sessionStorage.getItem("krypta_token");
+    const workspace = sessionStorage.getItem("krypta_workspace");
+    const headers = { ...(options.headers || {}) };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (workspace) headers["X-Workspace-ID"] = workspace;
+    if (options.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
+    return fetch(path, { ...options, headers, credentials: "include" });
+  };
+  let response = await send();
+  if (response.status === 401 && !path.includes("/auth/refresh") && !path.includes("/auth/login")) {
+    if (await refreshAccessToken()) response = await send();
+  }
+  return response;
 }
 async function responseError(response, fallback) {
   let body = {};
@@ -24,39 +48,82 @@ async function responseError(response, fallback) {
 }
 
 function AuthPage({ onAuthenticated }) {
-  const [mode, setMode] = useState("login");
-  const [form, setForm] = useState({ email: "", password: "", full_name: "", workspace_name: "" });
+  const params = new URLSearchParams(window.location.search);
+  const incomingAction = params.get("auth");
+  const incomingToken = params.get("token") || "";
+  const [mode, setMode] = useState(incomingAction === "reset-password" ? "reset" : "login");
+  const [form, setForm] = useState({ email: "", password: "", full_name: "", workspace_name: "", new_password: "" });
+  const [recoveryToken, setRecoveryToken] = useState(incomingToken);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    if (incomingAction !== "verify" || !incomingToken) return;
+    let active = true;
+    fetch("/api/v1/auth/verify-email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: incomingToken }) })
+      .then(async response => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Verification link is invalid or expired.");
+        if (active) { setNotice(data.message); setMode("login"); window.history.replaceState({}, "", window.location.pathname); }
+      }).catch(err => { if (active) { setError(err.message); setMode("login"); window.history.replaceState({}, "", window.location.pathname); } });
+    return () => { active = false; };
+  }, []);
+
   async function submit(event) {
-    event.preventDefault(); setBusy(true); setError("");
+    event.preventDefault(); setBusy(true); setError(""); setNotice("");
     try {
-      const response = await fetch(`/api/v1/auth/${mode === "login" ? "login" : "register"}`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(mode === "login" ? { email: form.email, password: form.password } : form)
-      });
-      if (!response.ok) await responseError(response, "Unable to authenticate.");
-      onAuthenticated(await response.json());
-    } catch (err) { setError(err.message || "Unable to authenticate."); }
+      let path = "/api/v1/auth/login";
+      let payload = { email: form.email, password: form.password };
+      if (mode === "register") { path = "/api/v1/auth/register"; payload = { email: form.email, password: form.password, full_name: form.full_name, workspace_name: form.workspace_name }; }
+      if (mode === "forgot") { path = "/api/v1/auth/forgot-password"; payload = { email: form.email }; }
+      if (mode === "reset") { path = "/api/v1/auth/reset-password"; payload = { token: recoveryToken, new_password: form.new_password }; }
+      const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), credentials: "include" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(Array.isArray(data.detail) ? data.detail.map(x => x.msg).join(", ") : data.detail || "Unable to continue.");
+      if (mode === "login" || mode === "register") {
+        if (data.access_token) onAuthenticated(data);
+        else { setNotice("Your account has been created. Check your inbox to verify your email before signing in."); setMode("login"); }
+      } else {
+        setNotice(data.message || "If an account matches that email, instructions will be sent.");
+        if (mode === "reset") { setMode("login"); setRecoveryToken(""); window.history.replaceState({}, "", window.location.pathname); }
+      }
+    } catch (err) { setError(err.message || "Unable to continue."); }
     finally { setBusy(false); }
   }
+
+  async function resendVerification() {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/v1/auth/resend-verification", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: form.email }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Unable to resend verification.");
+      setNotice(data.message);
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
+  const title = mode === "login" ? "Welcome back." : mode === "register" ? "Build your workspace." : mode === "forgot" ? "Reset your password." : "Choose a new password.";
   return <main className="auth-shell">
     <section className="auth-card">
       <a className="brand auth-brand" href="#"><span className="brand-mark">K</span><span className="brand-name">KRYPTA<span>.</span></span></a>
       <p className="eyebrow">BUSINESS OPERATIONS PLATFORM</p>
-      <h1>{mode === "login" ? "Welcome back." : "Build your workspace."}</h1>
-      <p className="muted">{mode === "login" ? "Sign in to pick up where your business left off." : "Create your account and launch your first secure workspace."}</p>
+      <h1>{title}</h1>
+      <p className="muted">{mode === "login" ? "Sign in to pick up where your business left off." : mode === "register" ? "Create your account and launch your first secure workspace." : mode === "forgot" ? "We’ll send a secure, time-limited recovery link if the account exists." : "Your new password must be at least 10 characters."}</p>
       <form onSubmit={submit} className="auth-form">
         {mode === "register" && <>
           <label>Full name<input required minLength="2" maxLength="120" value={form.full_name} onChange={e=>setForm({...form,full_name:e.target.value})} placeholder="Your name"/></label>
           <label>Workspace name<input required minLength="2" maxLength="120" value={form.workspace_name} onChange={e=>setForm({...form,workspace_name:e.target.value})} placeholder="Your company or team"/></label>
         </>}
-        <label>Email address<input required type="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})} placeholder="you@company.com"/></label>
-        <label>Password<input required type="password" minLength={mode === "register" ? 10 : 1} value={form.password} onChange={e=>setForm({...form,password:e.target.value})} placeholder={mode === "register" ? "At least 10 characters" : "Your password"}/></label>
-        {error && <p className="form-error">{error}</p>}
-        <button className="primary auth-submit" disabled={busy}>{busy ? "Please wait..." : mode === "login" ? "Sign in" : "Create account"}</button>
+        {(mode !== "reset") && <label>Email address<input required type="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})} placeholder="you@company.com"/></label>}
+        {mode === "login" || mode === "register" ? <label>Password<input required type="password" minLength={mode === "register" ? 10 : 1} maxLength="128" value={form.password} onChange={e=>setForm({...form,password:e.target.value})} placeholder={mode === "register" ? "At least 10 characters" : "Your password"}/></label> : null}
+        {mode === "reset" && <label>New password<input required type="password" minLength="10" maxLength="128" value={form.new_password} onChange={e=>setForm({...form,new_password:e.target.value})} placeholder="At least 10 characters"/></label>}
+        {error && <p className="form-error" role="alert">{error}</p>}
+        {notice && <p className="success-note" role="status">{notice}</p>}
+        <button className="primary auth-submit" disabled={busy}>{busy ? "Please wait..." : mode === "login" ? "Sign in" : mode === "register" ? "Create account" : mode === "forgot" ? "Send recovery link" : "Update password"}</button>
       </form>
-      <p className="auth-switch">{mode === "login" ? "New to KRYPTA?" : "Already have an account?"} <button onClick={()=>{setMode(mode === "login" ? "register" : "login");setError("");}}>{mode === "login" ? "Create an account" : "Sign in"}</button></p>
+      {mode === "login" && <div className="auth-secondary-actions"><button onClick={()=>{setMode("forgot");setError("");setNotice("");}}>Forgot password?</button><button onClick={resendVerification} disabled={busy || !form.email}>Resend verification email</button></div>}
+      <p className="auth-switch">{mode === "login" ? "New to KRYPTA?" : "Remembered your password?"} <button onClick={()=>{setMode(mode === "login" ? "register" : "login");setError("");setNotice("");}}>{mode === "login" ? "Create an account" : "Back to sign in"}</button></p>
       <small className="auth-foot">Your workspace data is isolated from other organizations.</small>
     </section>
   </main>;
@@ -312,13 +379,14 @@ function HubSpotPage({ workspaceId, role }) {
 }
 
 export default function App() {
-  const [token,setToken]=useState(()=>sessionStorage.getItem("krypta_token")||"");
+  const authAction = new URLSearchParams(window.location.search).get("auth");
+  const [token,setToken]=useState(()=>authAction ? "" : sessionStorage.getItem("krypta_token")||"");
   const [user,setUser]=useState(null);
   const [workspaces,setWorkspaces]=useState([]);
   const [workspaceId,setWorkspaceId]=useState(()=>sessionStorage.getItem("krypta_workspace")||"");
   const [active,setActive]=useState(()=>new URLSearchParams(window.location.search).get("integration")==="hubspot"?"Integrations":"Overview");
   const [api,setApi]=useState("checking");
-  const [authLoading,setAuthLoading]=useState(Boolean(sessionStorage.getItem("krypta_token")));
+  const [authLoading,setAuthLoading]=useState(Boolean(sessionStorage.getItem("krypta_token")) && !authAction);
   const workspace=workspaces.find(w=>w.id===workspaceId)||workspaces[0];
 
   function acceptAuth(data){
@@ -326,7 +394,12 @@ export default function App() {
     sessionStorage.setItem("krypta_workspace",data.active_workspace_id);
     setToken(data.access_token);setUser(data.user);setWorkspaces(data.workspaces);setWorkspaceId(data.active_workspace_id);
   }
-  function logout(){sessionStorage.removeItem("krypta_token");sessionStorage.removeItem("krypta_workspace");setToken("");setUser(null);setWorkspaces([]);setWorkspaceId("");}
+  function logout(){
+    const current = sessionStorage.getItem("krypta_token");
+    fetch("/api/v1/auth/logout", { method: "POST", headers: current ? { Authorization: `Bearer ${current}` } : {}, credentials: "include" }).catch(()=>{});
+    sessionStorage.removeItem("krypta_token");sessionStorage.removeItem("krypta_workspace");
+    setToken("");setUser(null);setWorkspaces([]);setWorkspaceId("");
+  }
   useEffect(()=>{
     if(!token){setAuthLoading(false);return;}
     let mounted=true;
@@ -368,7 +441,7 @@ export default function App() {
     <main className="main">
       <header className="topbar"><div className="crumb">Workspace <span>/</span> <b>{active}</b></div><div className="top-actions"><select className="workspace-switch" aria-label="Switch workspace" value={workspaceId} onChange={e=>changeWorkspace(e.target.value)}>{workspaces.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select><span className={"api-status "+api}><i/>{api==="connected"?"API connected":api==="checking"?"Checking API":"API offline"}</span><button className="filter" onClick={logout}>Sign out</button></div></header>
       <div className="page">
-        {active==="Leads"?<LeadsPage workspaceId={workspaceId}/>:active==="Sales pipeline"?<PipelinePage workspaceId={workspaceId}/>:active==="Team & access"?<TeamPage workspace={workspace} onWorkspaceCreated={createWorkspace} user={user}/>:active==="Integrations"?<HubSpotPage workspaceId={workspaceId} role={workspace?.role}/>:<DashboardPage workspaceId={workspaceId} onNavigate={setActive}/> }
+        {active==="Leads"?<LeadsPage workspaceId={workspaceId}/>:active==="Sales pipeline"?<PipelinePage workspaceId={workspaceId}/>:active==="Team & access"?<TeamPage workspace={workspace} onWorkspaceCreated={createWorkspace} user={user}/>:active==="Integrations"?<HubSpotPage workspaceId={workspaceId} role={workspace?.role}/>:active==="Account security"?<SecurityPage onLogout={logout}/>:<DashboardPage workspaceId={workspaceId} onNavigate={setActive}/> }
       </div>
     </main>
   </div>;

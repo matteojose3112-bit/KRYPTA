@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timezone
 from collections.abc import Callable
 from fastapi import Depends, Header, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -6,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.core.security import decode_access_token
 from app.db.session import get_db
+from app.models.auth_session import AuthSession
 from app.models.membership import Membership
 from app.models.user import User
 
@@ -21,7 +23,14 @@ def get_current_user(credentials: HTTPAuthorizationCredentials | None = Depends(
     try:
         payload = decode_access_token(credentials.credentials)
         user_id = uuid.UUID(payload["sub"])
+        session_id = uuid.UUID(payload["sid"])
     except Exception:
+        raise unauthorized
+    session = db.get(AuthSession, session_id)
+    if (session is None or session.user_id != user_id or session.revoked_at is not None
+            or session.workspace_id != uuid.UUID(payload["workspace_id"])):
+        raise unauthorized
+    if (session.expires_at.replace(tzinfo=session.expires_at.tzinfo or timezone.utc) <= datetime.now(timezone.utc)):
         raise unauthorized
     user = db.get(User, user_id)
     if user is None or not user.is_active:
