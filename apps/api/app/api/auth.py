@@ -330,7 +330,7 @@ def reset_password(payload: ResetPasswordRequest, response: Response, db: Sessio
         raise HTTPException(status_code=422, detail="Password must be between 10 and 128 characters")
     token = db.scalar(select(AuthToken).where(AuthToken.token_hash == _digest(raw),
                                               AuthToken.purpose == "password_reset",
-                                              AuthToken.used_at.is_(None)))
+                                              AuthToken.used_at.is_(None)).with_for_update())
     if token is None or _utc(token.expires_at) <= _now():
         raise HTTPException(status_code=400, detail="This password reset link is invalid or expired")
     user = db.get(User, token.user_id)
@@ -351,7 +351,7 @@ def verify_email(payload: TokenRequest, db: Session = Depends(get_db)) -> dict:
     raw = payload.token
     token = db.scalar(select(AuthToken).where(AuthToken.token_hash == _digest(raw),
                                               AuthToken.purpose == "email_verification",
-                                              AuthToken.used_at.is_(None)))
+                                              AuthToken.used_at.is_(None)).with_for_update())
     if token is None or _utc(token.expires_at) <= _now():
         raise HTTPException(status_code=400, detail="This verification link is invalid or expired")
     user = db.get(User, token.user_id)
