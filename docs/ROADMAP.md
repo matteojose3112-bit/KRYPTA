@@ -14,20 +14,26 @@ A phase is complete only when its behavior, tests, documentation and operational
 
 ## Phase 1 — Core platform
 **Status: In progress**
-- [x] Implement initial lead model, validation schemas and CRUD API.
-- [x] Add migration for persisted leads.
-- [x] Build lead list, create, search, status filtering, status update and delete UI.
-- [x] Add lead lifecycle API tests.
-- [ ] Define users, workspaces and memberships.
-- [ ] Implement authentication, sessions and authorization boundaries.
-- [ ] Enforce workspace isolation and add audit events.
-- [ ] Add structured logging and production configuration validation.
-- [ ] Add unit, integration and browser test foundations.
+- [x] Define user accounts and registration/login.
+- [x] Implement signed bearer-token authentication and current-user endpoint.
+- [x] Define workspaces, memberships and owner/admin/member/viewer roles.
+- [x] Implement workspace creation, switching and member administration.
+- [x] Enforce workspace isolation on lead and deal access.
+- [x] Add lead creator/assignee ownership and activity history.
+- [x] Add audit events for lead and deal lifecycle changes.
+- [x] Add API tests for authentication, role permissions, tenant isolation and CRM flows.
+- [ ] Add token refresh/revocation, email verification and password reset.
+- [ ] Add login rate limiting, structured logging and security review.
+- [ ] Add browser end-to-end test coverage.
 
 ## Phase 2 — CRM and revenue workflow
-- [ ] Implement company and contact management.
-- [ ] Implement deals, pipeline stages, ownership and activity timeline.
-- [ ] Add lead source attribution and deduplication rules.
+**Status: Initial vertical slice complete**
+- [x] Implement workspace-specific pipeline stages.
+- [x] Implement deal creation, listing, editing, stage movement and deletion.
+- [x] Link deals to leads and assign deal owners.
+- [x] Build sales pipeline board and workspace team UI.
+- [ ] Add companies and full contact management.
+- [ ] Add lead deduplication rules and advanced source attribution.
 - [ ] Add HubSpot authorization and scoped synchronization.
 - [ ] Add conflict handling, idempotency, retries and sync history.
 
@@ -51,7 +57,7 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [ ] Connect module activity to a shared customer timeline.
 
 ## Phase 6 — Hardening and launch
-- [ ] Review authorization and tenant isolation.
+- [ ] Complete authorization review and tenant-isolation tests.
 - [ ] Add rate limits, webhook verification, secret rotation and retention policies.
 - [ ] Add end-to-end tests for critical workflows and integration failures.
 - [ ] Add observability, backups, deployment and rollback runbooks.
