@@ -21,7 +21,7 @@ async function apiFetch(path, options = {}) {
   let response = await send();
   if (response.status === 401 && !path.includes("/auth/refresh") && !path.includes("/auth/login")) {
     try {
-      const refreshed = await fetch("/api/v1/auth/refresh", { method: "POST", credentials: "same-origin" });
+      const refreshed = await fetch("/api/v1/auth/refresh", { method: "POST", credentials: "include" });
       if (refreshed.ok) {
         const data = await refreshed.json();
         if (data.access_token) sessionStorage.setItem("krypta_token", data.access_token);
@@ -56,8 +56,8 @@ function AuthPage({ onAuthenticated }) {
       .then(async response => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.detail || "Verification link is invalid or expired.");
-        if (active) { setNotice(data.message); setMode("login"); }
-      }).catch(err => { if (active) { setError(err.message); setMode("login"); } });
+        if (active) { setNotice(data.message); setMode("login"); window.history.replaceState({}, "", window.location.pathname); }
+      }).catch(err => { if (active) { setError(err.message); setMode("login"); window.history.replaceState({}, "", window.location.pathname); } });
     return () => { active = false; };
   }, []);
 
@@ -77,7 +77,7 @@ function AuthPage({ onAuthenticated }) {
         else { setNotice("Your account has been created. Check your inbox to verify your email before signing in."); setMode("login"); }
       } else {
         setNotice(data.message || "If an account matches that email, instructions will be sent.");
-        if (mode === "reset") { setMode("login"); setRecoveryToken(""); }
+        if (mode === "reset") { setMode("login"); setRecoveryToken(""); window.history.replaceState({}, "", window.location.pathname); }
       }
     } catch (err) { setError(err.message || "Unable to continue."); }
     finally { setBusy(false); }
@@ -370,13 +370,14 @@ function HubSpotPage({ workspaceId, role }) {
 }
 
 export default function App() {
-  const [token,setToken]=useState(()=>sessionStorage.getItem("krypta_token")||"");
+  const authAction = new URLSearchParams(window.location.search).get("auth");
+  const [token,setToken]=useState(()=>authAction ? "" : sessionStorage.getItem("krypta_token")||"");
   const [user,setUser]=useState(null);
   const [workspaces,setWorkspaces]=useState([]);
   const [workspaceId,setWorkspaceId]=useState(()=>sessionStorage.getItem("krypta_workspace")||"");
   const [active,setActive]=useState(()=>new URLSearchParams(window.location.search).get("integration")==="hubspot"?"Integrations":"Overview");
   const [api,setApi]=useState("checking");
-  const [authLoading,setAuthLoading]=useState(Boolean(sessionStorage.getItem("krypta_token")));
+  const [authLoading,setAuthLoading]=useState(Boolean(sessionStorage.getItem("krypta_token")) && !authAction);
   const workspace=workspaces.find(w=>w.id===workspaceId)||workspaces[0];
 
   function acceptAuth(data){
