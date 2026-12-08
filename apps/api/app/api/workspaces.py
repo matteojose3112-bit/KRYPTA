@@ -55,7 +55,9 @@ def add_member(workspace_id: uuid.UUID, payload: MemberCreate,
                membership: Membership = Depends(require_roles("owner", "admin")), db: Session = Depends(get_db)):
     if membership.workspace_id != workspace_id:
         raise HTTPException(status_code=403, detail="Workspace context mismatch")
-    user = db.scalar(select(User).where(User.email == payload.email.lower()))
+    if membership.role == "admin" and payload.role == "admin":
+        raise HTTPException(status_code=403, detail="Only an owner can add another administrator")
+    user = db.scalar(select(User).where(User.email == str(payload.email).lower()))
     if user is None:
         raise HTTPException(status_code=404, detail="User must register before being added to a workspace")
     existing = db.scalar(select(Membership).where(Membership.user_id == user.id, Membership.workspace_id == workspace_id))
