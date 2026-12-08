@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     gmail_client_id: str = ""
     gmail_client_secret: str = ""
     gmail_redirect_uri: str = "http://localhost:8000/api/v1/integrations/gmail/callback"
-    gmail_scopes: str = "https://www.googleapis.com/auth/gmail.send"
+    gmail_scopes: str = "openid email https://www.googleapis.com/auth/gmail.send"
     gmail_token_encryption_key: str = ""
     web_app_url: str = "http://localhost:5173"
 
