@@ -18,7 +18,6 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 - Dashboard loading, error, retry and empty states with responsive layout.
 - API tests for dashboard calculations, period validation and workspace isolation.
 
-### Added
 - HubSpot OAuth connection flow using HubSpot's date-versioned OAuth token endpoint.
 - Fernet encryption for HubSpot access and refresh tokens at rest.
 - Automatic HubSpot access-token refresh and connection status endpoint.
