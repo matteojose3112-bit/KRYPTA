@@ -5,6 +5,10 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 ## [Unreleased]
 
 ### Added
+- Workspace-scoped analytics API with 7-day, 30-day, 90-day and 12-month lead/deal creation trends.
+- Lead funnel by current status, lead-source qualification rates and pipeline-stage counts with currency-safe values.
+- Responsive Analytics workspace page with trend visualization, source table, funnel, loading/error states and metric-definition notes.
+- API tests for analytics aggregation, period validation, twelve-month bucket boundaries and workspace isolation.
 - Workspace-scoped reusable Gmail email templates with duplicate-name protection and template deletion.
 - Outbound Gmail send history with persisted recipient, subject, provider ID, success/failure state and ambiguous-delivery tracking.
 - Integrations UI for selecting/saving templates and reviewing outbound email history.
@@ -55,6 +59,7 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 - API tests for auth, roles, workspace isolation, lead history and deal lifecycle.
 
 ### Changed
+- Added the Analytics destination to workspace navigation and documented the new analytics endpoint and metric semantics.
 - Replaced the illustrative dashboard with workspace-scoped live CRM metrics and date filters.
 - Updated README, architecture and roadmap to reflect the delivered dashboard and authentication/security foundation.
 - API version updated to 0.6.0 with Sprint 3 automation endpoints.
