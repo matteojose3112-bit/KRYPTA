@@ -385,7 +385,7 @@ def me(user: User = Depends(get_current_user)) -> UserSummary:
 @router.post("/select-workspace", response_model=AuthResponse)
 def select_workspace(payload: SelectWorkspaceRequest, response: Response,
                      user: User = Depends(get_current_user),
-                     credentials=Depends(__import__("app.deps.auth", fromlist=["bearer"]).bearer),
+                     credentials=Depends(bearer),
                      db: Session = Depends(get_db)) -> AuthResponse:
     membership = db.scalar(select(Membership).where(
         Membership.user_id == user.id, Membership.workspace_id == payload.workspace_id))
