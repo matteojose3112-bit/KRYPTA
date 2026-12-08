@@ -72,3 +72,58 @@ def test_dashboard_data_is_isolated_by_workspace(client):
     assert data["new_leads"] == 0
     assert data["open_deals_count"] == 0
     assert data["recent_activity"] == []
+
+
+def test_analytics_returns_real_trends_funnel_and_source_performance(client):
+    website = client.post("/api/v1/leads", json={
+        "first_name": "Ari", "last_name": "Stone", "email": "ari@example.com",
+        "source": "Website",
+    })
+    referral = client.post("/api/v1/leads", json={
+        "first_name": "Bea", "last_name": "Lane", "email": "bea@example.com",
+        "source": "Referral",
+    })
+    assert website.status_code == 201 and referral.status_code == 201
+    updated = client.patch(f"/api/v1/leads/{referral.json()['id']}", json={"status": "qualified"})
+    assert updated.status_code == 200
+
+    stages = client.get("/api/v1/pipeline/stages").json()
+    open_stage = next(stage for stage in stages if not stage["is_won"] and not stage["is_lost"])
+    deal = client.post("/api/v1/deals", json={
+        "title": "Analytics contract", "amount": "8400.00", "currency": "USD",
+        "stage_id": open_stage["id"], "lead_id": referral.json()["id"],
+    })
+    assert deal.status_code == 201
+
+    response = client.get("/api/v1/dashboard/analytics?period=30d")
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["totals"]["leads_created"] == 2
+    assert data["totals"]["deals_created"] == 1
+    assert data["totals"]["qualified_leads"] == 1
+    assert sum(row["leads_created"] for row in data["trend"]) == 2
+    assert sum(row["deals_created"] for row in data["trend"]) == 1
+    assert {row["status"]: row["count"] for row in data["lead_funnel"]}["qualified"] == 1
+    referral_source = next(row for row in data["source_performance"] if row["source"] == "Referral")
+    assert referral_source == {"source": "Referral", "leads": 1, "qualified": 1, "qualification_rate": 100.0}
+    assert sum(row["deal_count"] for row in data["deal_stages"]) == 1
+
+
+def test_analytics_is_workspace_scoped_and_validates_period(client):
+    client.post("/api/v1/leads", json={
+        "first_name": "Private", "last_name": "Lead", "email": "private-analytics@example.com",
+        "source": "Private source",
+    })
+    workspace = client.post("/api/v1/workspaces", json={"name": "Analytics isolation"})
+    assert workspace.status_code == 201
+    client.headers["X-Workspace-ID"] = workspace.json()["id"]
+
+    response = client.get("/api/v1/dashboard/analytics?period=30d")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["totals"]["leads_created"] == 0
+    assert data["source_performance"] == []
+    assert all(row["leads_created"] == 0 for row in data["trend"])
+
+    invalid = client.get("/api/v1/dashboard/analytics?period=all")
+    assert invalid.status_code == 422
