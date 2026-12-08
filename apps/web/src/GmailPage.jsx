@@ -18,6 +18,7 @@ async function readError(response, fallback) {
 
 export default function GmailPage({ workspaceId, role }) {
   const [info, setInfo] = useState(null);
+  const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -29,9 +30,10 @@ export default function GmailPage({ workspaceId, role }) {
   async function load() {
     setLoading(true); setError("");
     try {
-      const response = await gmailFetch("/api/v1/integrations/gmail/status");
+      const [response, historyResponse] = await Promise.all([gmailFetch("/api/v1/integrations/gmail/status"), gmailFetch("/api/v1/integrations/gmail/history?limit=25")]);
       if (!response.ok) await readError(response, "Unable to load Gmail status.");
       setInfo(await response.json());
+      if (historyResponse.ok) setHistory(await historyResponse.json());
     } catch (err) { setError(err.message); }
     finally { setLoading(false); }
   }
