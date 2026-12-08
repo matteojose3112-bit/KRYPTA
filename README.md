@@ -4,7 +4,7 @@
 
 KRYPTA is an integrated business operations and revenue automation platform. It brings customer relationships, sales execution, communication workflows, and business intelligence into one workspace.
 
-> **Status:** Active development. Account authentication, multi-workspace membership, workspace-scoped leads, lead activity history, a sales pipeline, and a HubSpot OAuth/import integration are implemented. A live HubSpot connection still requires your HubSpot app credentials.
+> **Status:** Active development. The live workspace dashboard, CRM and sales pipeline, multi-workspace access controls, revocable sessions, email verification and password recovery flows, and HubSpot OAuth/import code are implemented. Production email delivery requires SMTP configuration; HubSpot authorization requires app credentials. KRYPTA has not yet been deployed.
 
 ## Current functionality
 
@@ -24,7 +24,7 @@ KRYPTA is an integrated business operations and revenue automation platform. It 
 - Workspace-specific sales stages and deal CRUD.
 - Sales pipeline UI with stage movement, lead linking, deal owner, amount and expected close date.
 - HubSpot OAuth authorization, encrypted access/refresh token storage, automatic token refresh, contact/deal import, idempotent remote-ID mapping and sync history.
-- Alembic migrations for leads, users, workspaces, memberships, stages, deals, activity, HubSpot integration state and resumable sync cursors.
+- Alembic migrations for CRM data, authentication sessions and one-time tokens, HubSpot integration state and resumable sync cursors.
 - Pytest API tests and GitHub Actions CI for migrations, tests and production web build.
 
 The overview dashboard now reads workspace-scoped KPIs, pipeline stage values, lead status and recent CRM activity from the configured database. It supports 7-, 30-, 90-day and all-time views; monetary totals are grouped by currency rather than incorrectly combining unlike currencies.
@@ -149,7 +149,7 @@ KRYPTA enforces workspace membership on CRM reads and writes, validates cross-wo
 
 Email verification and password recovery use single-use, expiring tokens stored as hashes. Login attempts are throttled in the database by IP and account identifier, so the limit is shared across API workers. Password reset revokes all active sessions. The Account security screen lets a user inspect active sessions and revoke individual sessions or all devices.
 
-Production startup requires a unique JWT secret of at least 32 characters, access tokens no longer than 30 minutes, mandatory email verification, SMTP delivery settings, HTTPS web URL and HTTPS-only CORS origins. Set `APP_ENV=production`, `REQUIRE_EMAIL_VERIFICATION=true`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM_EMAIL`, and the matching `CORS_ORIGINS` / `WEB_APP_URL`. SMTP username/password are optional for relays that do not require authentication. The refresh cookie is Secure and SameSite=None in production for cross-origin deployments; the API validates browser Origin on cookie-based refresh/logout requests. Development uses SameSite=Lax.
+Production startup requires a unique JWT secret of at least 32 characters, access tokens no longer than 30 minutes, mandatory email verification, configured SMTP delivery, an HTTPS web URL and HTTPS-only CORS origins. Email delivery is implemented but is not active until a real SMTP relay is configured. Set `APP_ENV=production`, `REQUIRE_EMAIL_VERIFICATION=true`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM_EMAIL`, and the matching `CORS_ORIGINS` / `WEB_APP_URL`. SMTP username/password are optional for relays that do not require authentication. The refresh cookie is Secure and SameSite=None in production for cross-origin deployments; the API validates browser Origin on cookie-based refresh/logout requests. Development uses SameSite=Lax.
 
 This remains an early-stage application, not a security certification. Complete an independent security review, structured audit logging, browser end-to-end tests, backup/restore drills, monitoring and deployment hardening before handling sensitive customer data. Workspace member addition currently supports users who have already registered.
 
