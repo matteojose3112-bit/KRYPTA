@@ -44,8 +44,10 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 - README, architecture and roadmap updated for the first secure CRM/revenue workflow.
 
 ### Security notes
-- Bearer tokens are held in browser session storage and expire after the configured access-token lifetime.
-- Token revocation/refresh, email verification, password reset and login rate limiting are not implemented yet.
+- Short-lived access tokens are held in browser session storage; rotating refresh credentials are HttpOnly cookies and are stored only as hashes in the database.
+- Session revocation is enforced by checking the session record on authenticated requests. Password reset revokes every active session.
+- Email verification is mandatory in production; SMTP must be configured before deployment.
+- Login throttling is database-backed and shared across API workers.
 - Team members must already have a KRYPTA account before being added to a workspace.
 - HubSpot OAuth connection, encrypted token storage, automatic refresh and one-way contacts/deals import are implemented. Live authorization requires app credentials.
 - Gmail, Zapier and Google Sheets integrations remain planned.
