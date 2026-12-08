@@ -91,7 +91,7 @@ The Vite app runs at http://localhost:5173 and proxies `/api` to the local API. 
 
 ### Connect HubSpot
 
-1. Create a HubSpot developer app and enable OAuth with contact read/write and deal read/write scopes.
+1. Create a HubSpot developer app and enable OAuth with contact read and deal read scopes.
 2. Add the exact callback URL `http://localhost:8000/api/v1/integrations/hubspot/callback` to the app's allowed redirect URLs. For deployed environments, use the public API URL instead.
 3. Generate a Fernet key with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
 4. Set `HUBSPOT_CLIENT_ID`, `HUBSPOT_CLIENT_SECRET`, `HUBSPOT_REDIRECT_URI`, `HUBSPOT_SCOPES`, and `HUBSPOT_TOKEN_ENCRYPTION_KEY` in the API environment. Keep the encryption key backed up and private; losing it makes stored HubSpot tokens unreadable.
