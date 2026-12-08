@@ -317,7 +317,7 @@ export default function App() {
   const [user,setUser]=useState(null);
   const [workspaces,setWorkspaces]=useState([]);
   const [workspaceId,setWorkspaceId]=useState(()=>sessionStorage.getItem("krypta_workspace")||"");
-  const [active,setActive]=useState("Overview");
+  const [active,setActive]=useState(()=>new URLSearchParams(window.location.search).get("integration")==="hubspot"?"Integrations":"Overview");
   const [api,setApi]=useState("checking");
   const [authLoading,setAuthLoading]=useState(Boolean(sessionStorage.getItem("krypta_token")));
   const workspace=workspaces.find(w=>w.id===workspaceId)||workspaces[0];
