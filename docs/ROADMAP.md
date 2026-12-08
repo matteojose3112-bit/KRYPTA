@@ -6,9 +6,9 @@ A phase is complete only when its behavior, tests, documentation and operational
 **Status: In progress**
 - [x] Establish product identity and repository.
 - [x] Document product vision, architecture direction and roadmap.
-- [ ] Create React + Vite JavaScript application shell.
-- [ ] Create FastAPI application and health endpoint.
-- [ ] Add backend tests and GitHub Actions CI.
+- [x] Create React + Vite JavaScript application shell.
+- [x] Create FastAPI application and health endpoint.
+- [x] Add backend tests and GitHub Actions CI.
 - [ ] Add PostgreSQL development environment and migration tooling.
 - [ ] Add configuration validation and structured logging.
 
