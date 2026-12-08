@@ -58,7 +58,7 @@ def test_create_lead_normalizes_email_and_returns_record(client):
 
 def test_list_search_and_filter_leads(client):
     client.post("/api/v1/leads", json=payload())
-    client.post("/api/v1/leads", json=payload(first_name="Avery", email="avery@example.com", status="qualified"))
+    client.post("/api/v1/leads", json=payload(first_name="Avery", email="avery@example.com", company="Blue Sky", status="qualified"))
     assert len(client.get("/api/v1/leads").json()) == 2
     assert len(client.get("/api/v1/leads", params={"search": "northstar"}).json()) == 1
     qualified = client.get("/api/v1/leads", params={"status": "qualified"}).json()
