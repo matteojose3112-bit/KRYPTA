@@ -32,7 +32,9 @@ class UserSummary(BaseModel):
 
 
 class AuthResponse(BaseModel):
-    access_token: str
+    access_token: str | None = None
+    email_verified: bool = False
+    verification_required: bool = False
     token_type: str = "bearer"
     user: UserSummary
     workspaces: list[WorkspaceSummary]
