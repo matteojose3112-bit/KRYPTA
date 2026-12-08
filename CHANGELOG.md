@@ -8,7 +8,7 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 - HubSpot OAuth connection flow using HubSpot's date-versioned OAuth token endpoint.
 - Fernet encryption for HubSpot access and refresh tokens at rest.
 - Automatic HubSpot access-token refresh and connection status endpoint.
-- Workspace-scoped HubSpot contact and deal import with idempotent remote object mapping.
+- Workspace-scoped HubSpot contact and deal import with idempotent remote object mapping and persisted pagination cursors.
 - HubSpot sync-run history and integration management screen.
 - Tests for HubSpot configuration, authorization URL generation and token encryption.
 - Account registration and login with Argon2 password hashing.
