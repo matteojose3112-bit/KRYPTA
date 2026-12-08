@@ -4,7 +4,7 @@
 
 KRYPTA is an integrated business operations and revenue automation platform. It brings customer relationships, sales execution, communication workflows, and business intelligence into one workspace.
 
-> **Status:** Active development. The live workspace dashboard, CRM and sales pipeline, multi-workspace access controls, revocable sessions, email verification and password recovery flows, and HubSpot OAuth/import code are implemented. Production email delivery requires SMTP configuration; HubSpot authorization requires app credentials. KRYPTA has not yet been deployed.
+> **Status:** Active development. The live workspace dashboard, CRM and sales pipeline, multi-workspace access controls, revocable sessions, email verification and password recovery flows, event-driven automation engine, and HubSpot OAuth/import code are implemented. Production email delivery requires SMTP configuration; HubSpot authorization requires app credentials. KRYPTA has not yet been deployed.
 
 ## Current functionality
 
@@ -23,8 +23,10 @@ KRYPTA is an integrated business operations and revenue automation platform. It 
 - Live dashboard summary API with period filters, pipeline values by currency, lead status, win rate and recent workspace activity.
 - Workspace-specific sales stages and deal CRUD.
 - Sales pipeline UI with stage movement, lead linking, deal owner, amount and expected close date.
+- Event-driven automation engine with workspace-scoped rules, allowlisted triggers/conditions/actions, execution history, pause/resume and retry for failed runs.
+- Automation triggers on lead creation/status changes and deal creation/stage changes; supported actions include activity logging, lead status updates and lead assignment.
 - HubSpot OAuth authorization, encrypted access/refresh token storage, automatic token refresh, contact/deal import, idempotent remote-ID mapping and sync history.
-- Alembic migrations for CRM data, authentication sessions and one-time tokens, HubSpot integration state and resumable sync cursors.
+- Alembic migrations for CRM data, authentication sessions and one-time tokens, HubSpot integration state and resumable sync cursors, and automation definitions/execution history.
 - Pytest API tests and GitHub Actions CI for migrations, tests and production web build.
 
 The overview dashboard now reads workspace-scoped KPIs, pipeline stage values, lead status and recent CRM activity from the configured database. It supports 7-, 30-, 90-day and all-time views; monetary totals are grouped by currency rather than incorrectly combining unlike currencies.
@@ -39,6 +41,7 @@ The overview dashboard now reads workspace-scoped KPIs, pipeline stage values, l
 | Business intelligence | Understand performance | KPI dashboards, conversion trends, revenue analytics |
 | Customer support | Keep customer work visible | Requests, priorities, assignment and response tracking |
 | Quotes & proposals | Manage commercial proposals | Quotes, line items, status, expiry and follow-up |
+| Workflow automation | Automate repeatable CRM work | Event triggers, conditions, allowlisted actions, execution history and retries |
 | Marketing analytics | Track campaign outcomes | Channels, spend, leads and attribution |
 | Management reports | Deliver operational visibility | Scheduled summaries, exports and KPI snapshots |
 
@@ -134,6 +137,10 @@ All application routes are under `/api/v1`. Authenticated routes require `Author
 | GET | `/pipeline/stages` | Workspace pipeline stages |
 | GET / POST | `/deals` | List or create opportunities |
 | PATCH / DELETE | `/deals/{id}` | Update or delete an opportunity |
+| GET / POST | `/automations` | List or create workspace automation rules |
+| PATCH / DELETE | `/automations/{id}` | Update, pause, activate or delete a rule |
+| GET | `/automations/runs` | List recent automation executions |
+| POST | `/automations/runs/{id}/retry` | Retry a failed execution |
 | GET | `/integrations/hubspot/status` | Read workspace connection status |
 | GET | `/integrations/hubspot/connect` | Create OAuth authorization URL (owner/admin) |
 | GET | `/integrations/hubspot/callback` | OAuth redirect callback |
