@@ -12,7 +12,7 @@ from app.api.leads import router as leads_router
 from app.api.workspaces import router as workspaces_router
 from app.core.config import settings
 
-app = FastAPI(title=settings.app_name, description="KRYPTA business operations platform API", version="0.7.0")
+app = FastAPI(title=settings.app_name, description="KRYPTA business operations platform API", version="0.8.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
