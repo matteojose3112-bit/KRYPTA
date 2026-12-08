@@ -34,8 +34,10 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [x] Build sales pipeline board and workspace team UI.
 - [ ] Add companies and full contact management.
 - [ ] Add lead deduplication rules and advanced source attribution.
-- [ ] Add HubSpot authorization and scoped synchronization.
-- [ ] Add conflict handling, idempotency, retries and sync history.
+- [x] Add HubSpot OAuth authorization with workspace-scoped encrypted token storage.
+- [x] Add automatic access-token refresh and connection status.
+- [x] Import HubSpot contacts and deals with remote-ID mapping and sync history.
+- [ ] Add bidirectional sync, conflict resolution and background retries.
 
 ## Phase 3 — Communication automation
 - [ ] Connect Gmail with secure OAuth token storage.
