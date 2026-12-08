@@ -141,6 +141,20 @@ def _record_login_failure(db: Session, keys: tuple[str, str]) -> None:
     db.commit()
 
 
+def _record_action_attempt(db: Session, purpose: str, email: str, ip: str) -> None:
+    now = _now()
+    keys = (_bucket(f"{purpose}:{ip}:{email}"), _bucket(f"{purpose}-ip:{ip}"))
+    for key in keys:
+        count = db.scalar(select(func.count(AuthAttempt.id)).where(
+            AuthAttempt.bucket_key == key, AuthAttempt.attempted_at >= now - timedelta(hours=1)
+        )) or 0
+        if count >= 3:
+            raise HTTPException(status_code=429, detail="Too many requests. Try again in one hour.",
+                                headers={"Retry-After": "3600"})
+    db.add_all([AuthAttempt(bucket_key=key, attempted_at=now) for key in keys])
+    db.commit()
+
+
 def _revoke_session(db: Session, session_id: uuid.UUID, user_id: uuid.UUID) -> None:
     session = db.scalar(select(AuthSession).where(AuthSession.id == session_id, AuthSession.user_id == user_id))
     if session and session.revoked_at is None:
@@ -290,8 +304,9 @@ def revoke_session(session_id: uuid.UUID, response: Response, user: User = Depen
 
 
 @router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
-def forgot_password(payload: EmailRequest, db: Session = Depends(get_db)) -> dict:
+def forgot_password(payload: EmailRequest, request: Request, db: Session = Depends(get_db)) -> dict:
     email = str(payload.email).strip().lower()
+    _record_action_attempt(db, "password-reset", email, request.client.host if request.client else "unknown")
     user = db.scalar(select(User).where(User.email == email)) if email else None
     if user and user.is_active:
         raw = _issue_action_token(db, user, "password_reset", timedelta(minutes=30))
@@ -345,8 +360,9 @@ def verify_email(payload: TokenRequest, db: Session = Depends(get_db)) -> dict:
 
 
 @router.post("/resend-verification", status_code=status.HTTP_202_ACCEPTED)
-def resend_verification(payload: EmailRequest, db: Session = Depends(get_db)) -> dict:
+def resend_verification(payload: EmailRequest, request: Request, db: Session = Depends(get_db)) -> dict:
     email = str(payload.email).strip().lower()
+    _record_action_attempt(db, "email-verification", email, request.client.host if request.client else "unknown")
     user = db.scalar(select(User).where(User.email == email)) if email else None
     if user and user.is_active and not user.email_verified:
         raw = _issue_action_token(db, user, "email_verification", timedelta(hours=24))
