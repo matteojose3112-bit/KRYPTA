@@ -6,14 +6,14 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.models.lead import Lead
-from app.schemas.lead import LeadCreate, LeadRead, LeadUpdate
+from app.schemas.lead import LeadCreate, LeadRead, LeadStatus, LeadUpdate
 
 router = APIRouter(prefix="/leads", tags=["leads"])
 
 
 @router.get("", response_model=list[LeadRead])
 def list_leads(
-    status_filter: str | None = Query(default=None, alias="status"),
+    status_filter: LeadStatus | None = Query(default=None, alias="status"),
     search: str | None = Query(default=None, max_length=160),
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
