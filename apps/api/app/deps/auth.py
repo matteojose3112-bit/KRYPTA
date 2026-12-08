@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timezone
 from collections.abc import Callable
 from fastapi import Depends, Header, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -28,7 +29,7 @@ def get_current_user(credentials: HTTPAuthorizationCredentials | None = Depends(
     session = db.get(AuthSession, session_id)
     if session is None or session.user_id != user_id or session.revoked_at is not None:
         raise unauthorized
-    if session.expires_at.replace(tzinfo=session.expires_at.tzinfo or __import__("datetime").timezone.utc) <= __import__("datetime").datetime.now(__import__("datetime").timezone.utc):
+    if (session.expires_at.replace(tzinfo=session.expires_at.tzinfo or timezone.utc) <= datetime.now(timezone.utc)):
         raise unauthorized
     user = db.get(User, user_id)
     if user is None or not user.is_active:
