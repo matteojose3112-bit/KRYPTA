@@ -69,11 +69,12 @@ def dispatch_event(db: Session, workspace_id: uuid.UUID, event: str, entity_type
             started_at=datetime.now(timezone.utc))
         db.add(run)
         try:
-            if not _matches(automation.conditions or [], data):
-                run.status, run.result_data = "skipped", {"reason": "Conditions did not match"}
-            else:
-                run.result_data = {"actions": _run_actions(db, workspace_id, automation.actions, data)}
-                run.status = "success"
+            with db.begin_nested():
+                if not _matches(automation.conditions or [], data):
+                    run.status, run.result_data = "skipped", {"reason": "Conditions did not match"}
+                else:
+                    run.result_data = {"actions": _run_actions(db, workspace_id, automation.actions, data)}
+                    run.status = "success"
         except Exception as exc:
             run.status, run.error_message = "failed", str(exc)[:2000]
         run.finished_at = datetime.now(timezone.utc)
@@ -91,11 +92,12 @@ def retry_run(db: Session, workspace_id: uuid.UUID, run: AutomationRun) -> Autom
     data["_entity_type"] = "lead" if run.trigger_event.startswith("lead.") else "deal"
     data["_event"] = run.trigger_event
     try:
-        if not _matches(automation.conditions or [], data):
-            run.status, run.result_data = "skipped", {"reason": "Conditions did not match"}
-        else:
-            run.result_data = {"actions": _run_actions(db, workspace_id, automation.actions, data)}
-            run.status = "success"
+        with db.begin_nested():
+            if not _matches(automation.conditions or [], data):
+                run.status, run.result_data = "skipped", {"reason": "Conditions did not match"}
+            else:
+                run.result_data = {"actions": _run_actions(db, workspace_id, automation.actions, data)}
+                run.status = "success"
     except Exception as exc:
         run.status, run.error_message = "failed", str(exc)[:2000]
     run.finished_at = datetime.now(timezone.utc)
