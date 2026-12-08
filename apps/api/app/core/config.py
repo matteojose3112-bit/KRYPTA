@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     hubspot_redirect_uri: str = "http://localhost:8000/api/v1/integrations/hubspot/callback"
     hubspot_scopes: str = "crm.objects.contacts.read crm.objects.deals.read"
     hubspot_token_encryption_key: str = ""
+    gmail_client_id: str = ""
+    gmail_client_secret: str = ""
+    gmail_redirect_uri: str = "http://localhost:8000/api/v1/integrations/gmail/callback"
+    gmail_scopes: str = "https://www.googleapis.com/auth/gmail.send"
+    gmail_token_encryption_key: str = ""
     web_app_url: str = "http://localhost:5173"
 
     model_config = SettingsConfigDict(env_file="../../.env", env_file_encoding="utf-8", extra="ignore")
@@ -49,6 +54,8 @@ class Settings(BaseSettings):
                 raise ValueError("WEB_APP_URL must use HTTPS in production")
             if self.hubspot_client_secret and not self.hubspot_token_encryption_key:
                 raise ValueError("HUBSPOT_TOKEN_ENCRYPTION_KEY is required when HubSpot credentials are configured")
+            if self.gmail_client_secret and not self.gmail_token_encryption_key:
+                raise ValueError("GMAIL_TOKEN_ENCRYPTION_KEY is required when Gmail credentials are configured")
         return self
 
     @property
