@@ -29,6 +29,7 @@ class UserSummary(BaseModel):
     id: uuid.UUID
     email: EmailStr
     full_name: str
+    email_verified: bool = False
 
 
 class AuthResponse(BaseModel):
