@@ -1,0 +1,154 @@
+import uuid
+from datetime import datetime, timezone
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import RedirectResponse
+import jwt
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from app.core.config import settings
+from app.db.session import get_db
+from app.deps.auth import get_current_membership, get_current_user, require_roles
+from app.integrations import hubspot
+from app.integrations.hubspot import HubSpotError
+from app.models.hubspot_connection import HubSpotConnection, IntegrationSyncRun
+from app.models.membership import Membership
+from app.models.user import User
+
+router = APIRouter(prefix="/integrations/hubspot", tags=["integrations"])
+
+
+class HubSpotStatus(BaseModel):
+    configured: bool
+    connected: bool
+    portal_id: str | None = None
+    scopes: list[str] = []
+    last_sync_at: datetime | None = None
+    status: str
+
+
+class HubSpotSyncResult(BaseModel):
+    contacts_imported: int
+    deals_imported: int
+    skipped: int
+
+
+class SyncRunRead(BaseModel):
+    id: uuid.UUID
+    provider: str
+    object_type: str
+    status: str
+    imported_count: int
+    skipped_count: int
+    error_message: str | None
+    started_at: datetime
+    completed_at: datetime | None
+
+
+@router.get("/status", response_model=HubSpotStatus)
+def status(membership: Membership = Depends(get_current_membership), db: Session = Depends(get_db)):
+    connection = db.scalar(select(HubSpotConnection).where(
+        HubSpotConnection.workspace_id == membership.workspace_id))
+    return HubSpotStatus(
+        configured=hubspot.configured(), connected=connection is not None and connection.status == "connected",
+        portal_id=connection.portal_id if connection else None,
+        scopes=connection.scopes.split() if connection and connection.scopes else [],
+        last_sync_at=connection.last_sync_at if connection else None,
+        status=connection.status if connection else "not_connected",
+    )
+
+
+@router.get("/connect")
+def connect(user: User = Depends(get_current_user),
+            membership: Membership = Depends(require_roles("owner", "admin"))):
+    if not hubspot.configured():
+        raise HTTPException(status_code=503, detail="HubSpot app credentials and token encryption key are not configured")
+    return {"authorization_url": hubspot.authorization_url(user.id, membership.workspace_id)}
+
+
+@router.get("/callback")
+def callback(code: str | None = None, state: str | None = None, error: str | None = None,
+             db: Session = Depends(get_db)):
+    redirect_base = settings.web_app_url.rstrip("/") + "/"
+    try:
+        if not state:
+            raise HubSpotError("OAuth state is missing")
+        claims = jwt.decode(state, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+        if claims.get("purpose") != "hubspot_oauth":
+            raise HubSpotError("OAuth state is invalid")
+        user_id, workspace_id = uuid.UUID(claims["sub"]), uuid.UUID(claims["workspace_id"])
+        user = db.get(User, user_id)
+        membership = db.scalar(select(Membership).where(
+            Membership.user_id == user_id, Membership.workspace_id == workspace_id))
+        if user is None or not user.is_active or membership is None:
+            raise HubSpotError("The authorizing user no longer has access to this workspace")
+        if error:
+            return RedirectResponse(redirect_base + "?integration=hubspot&status=denied", status_code=303)
+        if not code:
+            raise HubSpotError("HubSpot did not return an authorization code")
+        hubspot.save_oauth_tokens(db, workspace_id, code)
+        return RedirectResponse(redirect_base + "?integration=hubspot&status=connected", status_code=303)
+    except (jwt.PyJWTError, KeyError, ValueError, HubSpotError):
+        return RedirectResponse(redirect_base + "?integration=hubspot&status=error", status_code=303)
+
+
+@router.post("/sync", response_model=HubSpotSyncResult)
+def sync(user: User = Depends(get_current_user),
+         membership: Membership = Depends(require_roles("owner", "admin")),
+         db: Session = Depends(get_db)):
+    connection = db.scalar(select(HubSpotConnection).where(
+        HubSpotConnection.workspace_id == membership.workspace_id))
+    if connection is None or connection.status != "connected":
+        raise HTTPException(status_code=409, detail="Connect HubSpot before starting a sync")
+    run = IntegrationSyncRun(workspace_id=membership.workspace_id, provider="hubspot",
+                             object_type="contacts+deals", status="running")
+    db.add(run); db.commit(); db.refresh(run)
+    try:
+        result = hubspot.sync_workspace(db, connection, membership.workspace_id, user.id)
+        run = db.get(IntegrationSyncRun, run.id)
+        run.status = "success"
+        run.imported_count = result["contacts_imported"] + result["deals_imported"]
+        run.skipped_count = result["skipped"]
+        run.completed_at = datetime.now(timezone.utc)
+        db.commit()
+        return HubSpotSyncResult(**result)
+    except (HubSpotError, Exception) as exc:
+        db.rollback()
+        failed = db.get(IntegrationSyncRun, run.id)
+        if failed:
+            failed.status = "failed"
+            failed.error_message = str(exc)[:1000]
+            failed.completed_at = datetime.now(timezone.utc)
+            db.commit()
+        raise HTTPException(status_code=502, detail="HubSpot sync failed. Check connection scopes and sync history.") from exc
+
+
+@router.get("/sync-runs", response_model=list[SyncRunRead])
+def sync_runs(limit: int = Query(default=20, ge=1, le=100),
+              membership: Membership = Depends(get_current_membership), db: Session = Depends(get_db)):
+    return list(db.scalars(select(IntegrationSyncRun).where(
+        IntegrationSyncRun.workspace_id == membership.workspace_id,
+        IntegrationSyncRun.provider == "hubspot").order_by(
+        IntegrationSyncRun.started_at.desc()).limit(limit)).all())
+
+
+@router.delete("/disconnect")
+def disconnect(membership: Membership = Depends(require_roles("owner", "admin")),
+               db: Session = Depends(get_db)):
+    connection = db.scalar(select(HubSpotConnection).where(
+        HubSpotConnection.workspace_id == membership.workspace_id))
+    if connection is None:
+        return {"status": "not_connected"}
+    try:
+        refresh_token = hubspot.decrypt_token(connection.refresh_token_encrypted)
+        import httpx
+        httpx.post(hubspot.HUBSPOT_REVOKE_URL, data={
+            "client_id": settings.hubspot_client_id,
+            "client_secret": settings.hubspot_client_secret,
+            "token": refresh_token,
+        }, headers={"Content-Type": "application/x-www-form-urlencoded"}, timeout=15)
+    except Exception:
+        # Local credentials are still deleted; admins can revoke the app in HubSpot if remote revocation fails.
+        pass
+    db.delete(connection); db.commit()
+    return {"status": "disconnected"}
