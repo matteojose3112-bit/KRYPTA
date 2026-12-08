@@ -50,7 +50,7 @@ def test_save_gmail_oauth_tokens_encrypts_and_scopes_connection(client, monkeypa
         "access_token": "access-secret", "refresh_token": "refresh-secret",
         "expires_in": 3600, "scope": "https://www.googleapis.com/auth/gmail.send",
     })
-    monkeypatch.setattr(gmail, "_gmail_get", lambda path, token: {"emailAddress": "sender@example.com"})
+    monkeypatch.setattr(gmail, "_google_userinfo", lambda token: {"email": "sender@example.com"})
     db = client.db_session_factory()
     workspace_id = uuid.UUID(client.owner["active_workspace_id"])
     user_id = uuid.UUID(client.owner["user"]["id"])
