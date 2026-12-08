@@ -4,7 +4,16 @@ async function securityFetch(path, options = {}) {
   const token = sessionStorage.getItem("krypta_token");
   const headers = { ...(options.headers || {}) };
   if (token) headers.Authorization = `Bearer ${token}`;
-  const response = await fetch(path, { ...options, headers, credentials: "include" });
+  let response = await fetch(path, { ...options, headers, credentials: "include" });
+  if (response.status === 401 && path !== "/api/v1/auth/refresh") {
+    const refreshed = await fetch("/api/v1/auth/refresh", { method: "POST", credentials: "include" }).catch(() => null);
+    if (refreshed?.ok) {
+      const session = await refreshed.json();
+      if (session.access_token) sessionStorage.setItem("krypta_token", session.access_token);
+      headers.Authorization = `Bearer ${session.access_token}`;
+      response = await fetch(path, { ...options, headers, credentials: "include" });
+    }
+  }
   if (!response.ok) {
     let message = "Unable to update account security.";
     try { message = (await response.json()).detail || message; } catch {}
