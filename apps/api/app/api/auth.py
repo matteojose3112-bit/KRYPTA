@@ -76,6 +76,12 @@ def _clear_refresh_cookie(response: Response) -> None:
                            secure=settings.app_env.lower() == "production", httponly=True, samesite="lax")
 
 
+def _validate_browser_origin(request: Request) -> None:
+    origin = request.headers.get("origin")
+    if origin and origin.rstrip("/") not in {item.rstrip("/") for item in settings.allowed_origins}:
+        raise HTTPException(status_code=403, detail="Untrusted browser origin")
+
+
 def _create_session(db: Session, user: User, workspace_id: uuid.UUID, response: Response) -> AuthResponse:
     refresh = secrets.token_urlsafe(48)
     session = AuthSession(
@@ -200,8 +206,9 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
 
 
 @router.post("/refresh", response_model=AuthResponse)
-def refresh(response: Response, krypta_refresh: str | None = Cookie(default=None, alias=REFRESH_COOKIE),
+def refresh(request: Request, response: Response, krypta_refresh: str | None = Cookie(default=None, alias=REFRESH_COOKIE),
             db: Session = Depends(get_db)) -> AuthResponse:
+    _validate_browser_origin(request)
     if not krypta_refresh:
         raise HTTPException(status_code=401, detail="Refresh session required")
     session = db.scalar(select(AuthSession).where(AuthSession.refresh_token_hash == _digest(krypta_refresh)).with_for_update())
@@ -233,8 +240,9 @@ def refresh(response: Response, krypta_refresh: str | None = Cookie(default=None
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout(response: Response, krypta_refresh: str | None = Cookie(default=None, alias=REFRESH_COOKIE),
+def logout(request: Request, response: Response, krypta_refresh: str | None = Cookie(default=None, alias=REFRESH_COOKIE),
            db: Session = Depends(get_db)) -> Response:
+    _validate_browser_origin(request)
     if krypta_refresh:
         session = db.scalar(select(AuthSession).where(AuthSession.refresh_token_hash == _digest(krypta_refresh)))
         if session and session.revoked_at is None:
