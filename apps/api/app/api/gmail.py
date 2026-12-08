@@ -31,6 +31,7 @@ class GmailStatus(BaseModel):
 
 
 class GmailSendHistoryRead(BaseModel):
+    model_config = {"from_attributes": True}
     id: uuid.UUID
     recipient: str
     subject: str

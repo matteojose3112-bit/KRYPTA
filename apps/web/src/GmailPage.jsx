@@ -114,7 +114,7 @@ export default function GmailPage({ workspaceId, role }) {
       });
       if (!response.ok) await readError(response, "Unable to send email.");
       const result = await response.json();
-      setNotice(`Email sent to ${result.recipient}.`);
+      setNotice(`Email sent from ${result.from}.`);
       setForm({ to: "", subject: "", body: "" });
       await load();
     } catch (err) {
