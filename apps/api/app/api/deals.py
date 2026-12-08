@@ -1,0 +1,93 @@
+import uuid
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from app.db.session import get_db
+from app.deps.auth import get_current_membership, get_current_user, require_roles
+from app.models.activity import Activity
+from app.models.deal import Deal
+from app.models.lead import Lead
+from app.models.membership import Membership
+from app.models.pipeline_stage import PipelineStage
+from app.models.user import User
+from app.schemas.deal import DealCreate, DealRead, DealUpdate, StageRead
+
+router = APIRouter(tags=["sales pipeline"])
+
+
+@router.get("/pipeline/stages", response_model=list[StageRead])
+def list_stages(membership: Membership = Depends(get_current_membership), db: Session = Depends(get_db)):
+    return list(db.scalars(select(PipelineStage).where(
+        PipelineStage.workspace_id == membership.workspace_id).order_by(PipelineStage.position)).all())
+
+
+@router.get("/deals", response_model=list[DealRead])
+def list_deals(stage_id: uuid.UUID | None = None, search: str | None = Query(default=None, max_length=180),
+               membership: Membership = Depends(get_current_membership), db: Session = Depends(get_db)):
+    statement = select(Deal).where(Deal.workspace_id == membership.workspace_id).order_by(Deal.created_at.desc())
+    if stage_id:
+        statement = statement.where(Deal.stage_id == stage_id)
+    if search:
+        statement = statement.where(Deal.title.ilike(f"%{search.strip()}%"))
+    return list(db.scalars(statement.limit(100)).all())
+
+
+def _validate_refs(db: Session, workspace_id: uuid.UUID, stage_id: uuid.UUID,
+                   lead_id: uuid.UUID | None, owner_id: uuid.UUID | None):
+    stage = db.scalar(select(PipelineStage).where(PipelineStage.id == stage_id,
+                                                  PipelineStage.workspace_id == workspace_id))
+    if stage is None:
+        raise HTTPException(status_code=422, detail="Pipeline stage is not in this workspace")
+    if lead_id and db.scalar(select(Lead.id).where(Lead.id == lead_id, Lead.workspace_id == workspace_id)) is None:
+        raise HTTPException(status_code=422, detail="Lead is not in this workspace")
+    if owner_id and db.scalar(select(Membership.id).where(
+        Membership.user_id == owner_id, Membership.workspace_id == workspace_id)) is None:
+        raise HTTPException(status_code=422, detail="Deal owner must belong to this workspace")
+
+
+@router.post("/deals", response_model=DealRead, status_code=status.HTTP_201_CREATED)
+def create_deal(payload: DealCreate, user: User = Depends(get_current_user),
+                membership: Membership = Depends(require_roles("owner", "admin", "member")),
+                db: Session = Depends(get_db)):
+    _validate_refs(db, membership.workspace_id, payload.stage_id, payload.lead_id, payload.owner_user_id)
+    deal = Deal(**payload.model_dump(), workspace_id=membership.workspace_id, created_by_user_id=user.id)
+    db.add(deal); db.flush()
+    db.add(Activity(workspace_id=membership.workspace_id, actor_user_id=user.id, entity_type="deal",
+                    entity_id=deal.id, action="created", summary=f"Created deal {deal.title}"))
+    db.commit(); db.refresh(deal)
+    return deal
+
+
+@router.patch("/deals/{deal_id}", response_model=DealRead)
+def update_deal(deal_id: uuid.UUID, payload: DealUpdate, user: User = Depends(get_current_user),
+                membership: Membership = Depends(require_roles("owner", "admin", "member")),
+                db: Session = Depends(get_db)):
+    deal = db.scalar(select(Deal).where(Deal.id == deal_id, Deal.workspace_id == membership.workspace_id))
+    if deal is None:
+        raise HTTPException(status_code=404, detail="Deal not found")
+    changes = payload.model_dump(exclude_unset=True)
+    stage_id = changes.get("stage_id", deal.stage_id)
+    lead_id = changes.get("lead_id", deal.lead_id)
+    owner_id = changes.get("owner_user_id", deal.owner_user_id)
+    _validate_refs(db, membership.workspace_id, stage_id, lead_id, owner_id)
+    for field, value in changes.items():
+        setattr(deal, field, value)
+    db.add(Activity(workspace_id=membership.workspace_id, actor_user_id=user.id, entity_type="deal",
+                    entity_id=deal.id, action="updated", summary=f"Updated deal {deal.title}",
+                    details={"changed": list(changes)}))
+    db.commit(); db.refresh(deal)
+    return deal
+
+
+@router.delete("/deals/{deal_id}", status_code=204)
+def delete_deal(deal_id: uuid.UUID, user: User = Depends(get_current_user),
+                membership: Membership = Depends(require_roles("owner", "admin", "member")),
+                db: Session = Depends(get_db)):
+    from fastapi import Response
+    deal = db.scalar(select(Deal).where(Deal.id == deal_id, Deal.workspace_id == membership.workspace_id))
+    if deal is None:
+        raise HTTPException(status_code=404, detail="Deal not found")
+    db.add(Activity(workspace_id=membership.workspace_id, actor_user_id=user.id, entity_type="deal",
+                    entity_id=deal.id, action="deleted", summary=f"Deleted deal {deal.title}"))
+    db.delete(deal); db.commit()
+    return Response(status_code=204)
