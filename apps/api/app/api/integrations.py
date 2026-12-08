@@ -80,7 +80,7 @@ def callback(code: str | None = None, state: str | None = None, error: str | Non
         user = db.get(User, user_id)
         membership = db.scalar(select(Membership).where(
             Membership.user_id == user_id, Membership.workspace_id == workspace_id))
-        if user is None or not user.is_active or membership is None:
+        if user is None or not user.is_active or membership is None or membership.role not in ("owner", "admin"):
             raise HubSpotError("The authorizing user no longer has access to this workspace")
         if error:
             return RedirectResponse(redirect_base + "?integration=hubspot&status=denied", status_code=303)
