@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     hubspot_client_id: str = ""
     hubspot_client_secret: str = ""
     hubspot_redirect_uri: str = "http://localhost:8000/api/v1/integrations/hubspot/callback"
-    hubspot_scopes: str = "crm.objects.contacts.read crm.objects.contacts.write crm.objects.deals.read crm.objects.deals.write"
+    hubspot_scopes: str = "crm.objects.contacts.read crm.objects.deals.read"
     hubspot_token_encryption_key: str = ""
     web_app_url: str = "http://localhost:5173"
 
