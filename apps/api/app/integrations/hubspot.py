@@ -1,0 +1,255 @@
+import uuid
+from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal, InvalidOperation
+from urllib.parse import urlencode
+import httpx
+import jwt
+from cryptography.fernet import Fernet, InvalidToken
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from app.core.config import settings
+from app.models.deal import Deal
+from app.models.hubspot_connection import HubSpotConnection, HubSpotObjectMap
+
+HUBSPOT_API = "https://api.hubapi.com"
+HUBSPOT_TOKEN_URL = f"{HUBSPOT_API}/oauth/2026-03/token"
+HUBSPOT_REVOKE_URL = f"{HUBSPOT_API}/oauth/2026-03/token/revoke"
+
+
+class HubSpotError(Exception):
+    pass
+
+
+def configured() -> bool:
+    return bool(settings.hubspot_client_id and settings.hubspot_client_secret
+                and settings.hubspot_redirect_uri and settings.hubspot_token_encryption_key)
+
+
+def _fernet() -> Fernet:
+    if not settings.hubspot_token_encryption_key:
+        raise HubSpotError("HUBSPOT_TOKEN_ENCRYPTION_KEY is not configured")
+    try:
+        return Fernet(settings.hubspot_token_encryption_key.encode())
+    except Exception as exc:
+        raise HubSpotError("HUBSPOT_TOKEN_ENCRYPTION_KEY must be a valid Fernet key") from exc
+
+
+def encrypt_token(value: str) -> str:
+    return _fernet().encrypt(value.encode()).decode()
+
+
+def decrypt_token(value: str) -> str:
+    try:
+        return _fernet().decrypt(value.encode()).decode()
+    except InvalidToken as exc:
+        raise HubSpotError("Stored HubSpot token could not be decrypted; check the encryption key") from exc
+
+
+def authorization_url(user_id: uuid.UUID, workspace_id: uuid.UUID) -> str:
+    state = jwt.encode({
+        "purpose": "hubspot_oauth", "sub": str(user_id), "workspace_id": str(workspace_id),
+        "nonce": uuid.uuid4().hex, "exp": datetime.now(timezone.utc) + timedelta(minutes=10),
+    }, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+    params = {
+        "client_id": settings.hubspot_client_id,
+        "redirect_uri": settings.hubspot_redirect_uri,
+        "scope": settings.hubspot_scopes,
+        "state": state,
+    }
+    return "https://app.hubspot.com/oauth/authorize?" + urlencode(params)
+
+
+def _token_request(data: dict) -> dict:
+    response = httpx.post(HUBSPOT_TOKEN_URL, data=data,
+                          headers={"Content-Type": "application/x-www-form-urlencoded"}, timeout=25)
+    if response.is_error:
+        raise HubSpotError("HubSpot token exchange failed. Check app credentials, redirect URI and requested scopes.")
+    return response.json()
+
+
+def save_oauth_tokens(db: Session, workspace_id: uuid.UUID, code: str) -> HubSpotConnection:
+    tokens = _token_request({
+        "grant_type": "authorization_code", "client_id": settings.hubspot_client_id,
+        "client_secret": settings.hubspot_client_secret, "redirect_uri": settings.hubspot_redirect_uri,
+        "code": code,
+    })
+    connection = db.scalar(select(HubSpotConnection).where(HubSpotConnection.workspace_id == workspace_id))
+    if connection is None:
+        connection = HubSpotConnection(workspace_id=workspace_id,
+            access_token_encrypted="", refresh_token_encrypted="", expires_at=datetime.now(timezone.utc))
+        db.add(connection)
+    connection.portal_id = str(tokens.get("hub_id")) if tokens.get("hub_id") else connection.portal_id
+    connection.access_token_encrypted = encrypt_token(tokens["access_token"])
+    connection.refresh_token_encrypted = encrypt_token(tokens["refresh_token"])
+    connection.expires_at = datetime.now(timezone.utc) + timedelta(seconds=int(tokens.get("expires_in", 1800)))
+    connection.scopes = " ".join(tokens.get("scopes", []))
+    connection.status = "connected"
+    db.commit()
+    db.refresh(connection)
+    return connection
+
+
+def get_access_token(db: Session, connection: HubSpotConnection) -> str:
+    expires = connection.expires_at
+    if expires.tzinfo is None:
+        expires = expires.replace(tzinfo=timezone.utc)
+    if expires <= datetime.now(timezone.utc) + timedelta(minutes=3):
+        refresh_token = decrypt_token(connection.refresh_token_encrypted)
+        tokens = _token_request({
+            "grant_type": "refresh_token", "client_id": settings.hubspot_client_id,
+            "client_secret": settings.hubspot_client_secret, "refresh_token": refresh_token,
+        })
+        connection.access_token_encrypted = encrypt_token(tokens["access_token"])
+        if tokens.get("refresh_token"):
+            connection.refresh_token_encrypted = encrypt_token(tokens["refresh_token"])
+        connection.expires_at = datetime.now(timezone.utc) + timedelta(seconds=int(tokens.get("expires_in", 1800)))
+        if tokens.get("scopes"):
+            connection.scopes = " ".join(tokens["scopes"])
+        db.commit()
+    return decrypt_token(connection.access_token_encrypted)
+
+
+def _hubspot_get(path: str, token: str, params: dict | None = None) -> dict:
+    response = httpx.get(f"{HUBSPOT_API}{path}", headers={"Authorization": f"Bearer {token}"},
+                         params=params, timeout=30)
+    if response.is_error:
+        raise HubSpotError(f"HubSpot API request failed ({response.status_code}). Check granted scopes and portal access.")
+    return response.json()
+
+
+def _pages(path: str, token: str, properties: str, max_pages: int = 10) -> list[dict]:
+    results, after = [], None
+    for _ in range(max_pages):
+        params = {"limit": 100, "properties": properties}
+        if after:
+            params["after"] = after
+        payload = _hubspot_get(path, token, params)
+        results.extend(payload.get("results", []))
+        after = payload.get("paging", {}).get("next", {}).get("after")
+        if not after:
+            break
+    return results
+
+
+def _upsert_contacts(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, token: str) -> tuple[int, int]:
+    from app.models.lead import Lead
+    records = _pages("/crm/v3/objects/contacts", token, "firstname,lastname,email,company,hs_lead_status,createdate,hs_lastmodifieddate")
+    imported, skipped = 0, 0
+    for record in records:
+        props = record.get("properties") or {}
+        email = (props.get("email") or "").strip().lower()
+        if not email:
+            skipped += 1
+            continue
+        mapping = db.scalar(select(HubSpotObjectMap).where(
+            HubSpotObjectMap.workspace_id == workspace_id, HubSpotObjectMap.object_type == "contact",
+            HubSpotObjectMap.remote_id == str(record["id"])))
+        lead = db.get(Lead, mapping.local_id) if mapping else None
+        if lead is None:
+            lead = db.scalar(select(Lead).where(Lead.workspace_id == workspace_id, Lead.email == email))
+        if lead is None:
+            lead = Lead(workspace_id=workspace_id, created_by_user_id=actor_id,
+                        first_name=(props.get("firstname") or "HubSpot").strip()[:80],
+                        last_name=(props.get("lastname") or "Contact").strip()[:80],
+                        email=email, company=(props.get("company") or None), source="HubSpot", status="new")
+            db.add(lead)
+            db.flush()
+        else:
+            lead.first_name = (props.get("firstname") or lead.first_name)[:80]
+            lead.last_name = (props.get("lastname") or lead.last_name)[:80]
+            lead.email = email
+            lead.company = props.get("company") or lead.company
+        if mapping is None:
+            mapping = HubSpotObjectMap(workspace_id=workspace_id, object_type="contact",
+                remote_id=str(record["id"]), local_id=lead.id)
+            db.add(mapping)
+        mapping.remote_updated_at = props.get("hs_lastmodifieddate")
+        mapping.synced_at = datetime.now(timezone.utc)
+        imported += 1
+    return imported, skipped
+
+
+def _upsert_deals(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, token: str) -> tuple[int, int]:
+    from app.models.pipeline_stage import PipelineStage
+    records = _pages("/crm/v3/objects/deals", token, "dealname,amount,dealstage,closedate,currency,hs_lastmodifieddate")
+    pipeline = _hubspot_get("/crm/v3/pipelines/deals", token)
+    remote_stages = {}
+    for pipe in pipeline.get("results", []):
+        for stage in pipe.get("stages", []):
+            remote_stages[str(stage.get("id"))] = {
+                "label": stage.get("label", ""), "probability": stage.get("metadata", {}).get("probability", "0"),
+                "closed": stage.get("metadata", {}).get("isClosed", False),
+            }
+    local_stages = list(db.scalars(select(PipelineStage).where(
+        PipelineStage.workspace_id == workspace_id).order_by(PipelineStage.position)).all())
+    imported, skipped = 0, 0
+    for record in records:
+        props = record.get("properties") or {}
+        title = (props.get("dealname") or "").strip()
+        if not title:
+            skipped += 1
+            continue
+        mapping = db.scalar(select(HubSpotObjectMap).where(
+            HubSpotObjectMap.workspace_id == workspace_id, HubSpotObjectMap.object_type == "deal",
+            HubSpotObjectMap.remote_id == str(record["id"])))
+        deal = db.get(Deal, mapping.local_id) if mapping else None
+        remote_stage = remote_stages.get(str(props.get("dealstage")), {})
+        label = remote_stage.get("label", "").lower()
+        probability = float(remote_stage.get("probability") or 0)
+        target_name = next((s.name for s in local_stages if s.name.lower() in label or label in s.name.lower()), None)
+        if not target_name and remote_stage.get("closed"):
+            target_name = "Won" if probability >= 100 else "Lost"
+        target = next((s for s in local_stages if s.name == target_name), None)
+        if target is None:
+            target = next((s for s in local_stages if s.position == 0), None)
+        if target is None:
+            skipped += 1
+            continue
+        try:
+            amount = Decimal(props.get("amount") or "0")
+            if amount < 0:
+                amount = Decimal("0")
+        except (InvalidOperation, TypeError):
+            amount = Decimal("0")
+        close_date = None
+        raw_date = props.get("closedate")
+        if raw_date:
+            try:
+                close_date = datetime.fromtimestamp(int(raw_date) / 1000, tz=timezone.utc).date()
+            except (ValueError, TypeError, OverflowError):
+                try:
+                    close_date = date.fromisoformat(raw_date[:10])
+                except ValueError:
+                    close_date = None
+        currency = (props.get("currency") or "USD").upper()
+        if len(currency) != 3:
+            currency = "USD"
+        if deal is None:
+            deal = Deal(workspace_id=workspace_id, created_by_user_id=actor_id, title=title[:180],
+                        amount=amount, currency=currency, stage_id=target.id,
+                        expected_close_date=close_date, notes="Imported from HubSpot")
+            db.add(deal)
+            db.flush()
+        else:
+            deal.title, deal.amount, deal.currency = title[:180], amount, currency
+            deal.stage_id, deal.expected_close_date = target.id, close_date
+        if mapping is None:
+            mapping = HubSpotObjectMap(workspace_id=workspace_id, object_type="deal",
+                remote_id=str(record["id"]), local_id=deal.id)
+            db.add(mapping)
+        mapping.remote_updated_at = props.get("hs_lastmodifieddate")
+        mapping.synced_at = datetime.now(timezone.utc)
+        imported += 1
+    return imported, skipped
+
+
+def sync_workspace(db: Session, connection: HubSpotConnection, workspace_id: uuid.UUID,
+                   actor_id: uuid.UUID) -> dict:
+    token = get_access_token(db, connection)
+    contacts_imported, contacts_skipped = _upsert_contacts(db, workspace_id, actor_id, token)
+    deals_imported, deals_skipped = _upsert_deals(db, workspace_id, actor_id, token)
+    connection.last_sync_at = datetime.now(timezone.utc)
+    connection.status = "connected"
+    db.commit()
+    return {"contacts_imported": contacts_imported, "deals_imported": deals_imported,
+            "skipped": contacts_skipped + deals_skipped}
