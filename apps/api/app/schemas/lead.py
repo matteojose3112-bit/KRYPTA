@@ -40,7 +40,7 @@ class LeadUpdate(BaseModel):
     email: str = Field(default=None, min_length=3, max_length=254)
     company: str | None = Field(default=None, max_length=160)
     source: str | None = Field(default=None, max_length=80)
-    status: LeadStatus | None = None
+    status: LeadStatus = Field(default=None)
     notes: str | None = Field(default=None, max_length=5000)
 
     @field_validator("first_name", "last_name", "email", mode="before")
