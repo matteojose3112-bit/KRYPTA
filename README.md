@@ -16,13 +16,14 @@ KRYPTA is an integrated business operations and revenue automation platform. It 
 - Workspace memberships and owner, admin, member, and viewer roles.
 - Workspace-scoped lead CRUD, search, filtering and assignment.
 - Lead audit history and workspace activity feed API.
+- Live dashboard summary API with period filters, pipeline values by currency, lead status, win rate and recent workspace activity.
 - Workspace-specific sales stages and deal CRUD.
 - Sales pipeline UI with stage movement, lead linking, deal owner, amount and expected close date.
 - HubSpot OAuth authorization, encrypted access/refresh token storage, automatic token refresh, contact/deal import, idempotent remote-ID mapping and sync history.
 - Alembic migrations for leads, users, workspaces, memberships, stages, deals, activity, HubSpot integration state and resumable sync cursors.
 - Pytest API tests and GitHub Actions CI for migrations, tests and production web build.
 
-The dashboard overview still contains explicitly labelled illustrative metrics. Leads, team membership and deals use the configured database.
+The overview dashboard now reads workspace-scoped KPIs, pipeline stage values, lead status and recent CRM activity from the configured database. It supports 7-, 30-, 90-day and all-time views; monetary totals are grouped by currency rather than incorrectly combining unlike currencies.
 
 ## Platform modules
 
@@ -115,6 +116,7 @@ All application routes are under `/api/v1`. Authenticated routes require `Author
 | GET / POST | `/leads` | List/search/filter or create leads |
 | GET / PATCH / DELETE | `/leads/{id}` | Retrieve, update or delete a lead |
 | GET | `/activity` | Workspace activity feed |
+| GET | `/dashboard/summary?period=30d` | Workspace KPI summary (`7d`, `30d`, `90d`, `all`) |
 | GET | `/activity/leads/{id}` | Lead activity history |
 | GET | `/pipeline/stages` | Workspace pipeline stages |
 | GET / POST | `/deals` | List or create opportunities |
