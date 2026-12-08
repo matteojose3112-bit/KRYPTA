@@ -4,7 +4,7 @@
 
 KRYPTA is an integrated business operations and revenue automation platform. It brings customer relationships, sales execution, communication workflows, and business intelligence into one workspace.
 
-> **Status:** Active development. The live workspace dashboard, CRM and sales pipeline, multi-workspace access controls, revocable sessions, email verification and password recovery flows, durable queued automation engine, and HubSpot OAuth/import code are implemented. Production email delivery requires SMTP configuration; HubSpot authorization requires app credentials. KRYPTA has not yet been deployed.
+> **Status:** Active development. The live workspace dashboard, CRM and sales pipeline, multi-workspace access controls, revocable sessions, email verification and password recovery flows, durable queued automation engine, HubSpot OAuth/import, and Gmail OAuth/manual email sending are implemented. Production email delivery requires SMTP configuration; HubSpot authorization requires app credentials. KRYPTA has not yet been deployed.
 
 ## Current functionality
 
@@ -37,7 +37,7 @@ The overview dashboard now reads workspace-scoped KPIs, pipeline stage values, l
 | --- | --- | --- |
 | Lead generation | Capture and qualify demand | Lead intake, enrichment hooks, source attribution |
 | Sales pipeline | Move opportunities forward | Deals, stages, ownership, activity history |
-| Email follow-ups | Consistent communication | Gmail connection, templates, sequences, send history |
+| Email follow-ups | Consistent communication | Gmail connection and manual sending delivered; templates, sequences and send history planned |
 | Business intelligence | Understand performance | KPI dashboards, conversion trends, revenue analytics |
 | Customer support | Keep customer work visible | Requests, priorities, assignment and response tracking |
 | Quotes & proposals | Manage commercial proposals | Quotes, line items, status, expiry and follow-up |

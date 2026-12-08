@@ -4,7 +4,7 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 
 ## [Unreleased]
 
-### Added
+### Added\n- Workspace-scoped Gmail OAuth with OpenID account identification and the least-privilege Gmail send scope.\n- Fernet-encrypted Gmail access/refresh tokens, automatic access-token refresh and connection status.\n- Gmail send API and Integrations UI for connecting a workspace inbox and composing plain-text follow-ups.\n- Google OAuth revocation on Gmail disconnect and API tests for token encryption, connection, sending and failures.
 - Durable workspace-scoped background job queue with unique idempotency keys, worker leases and crash recovery.
 - Dedicated Python worker process for queued CRM automation execution.
 - Bounded five-attempt retry policy with exponential backoff and dead-letter state.
