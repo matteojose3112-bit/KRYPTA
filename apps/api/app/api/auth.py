@@ -263,6 +263,7 @@ def logout(request: Request, response: Response, krypta_refresh: str | None = Co
             session.revoked_at = _now()
             db.commit()
     _clear_refresh_cookie(response)
+    response.status_code = status.HTTP_204_NO_CONTENT
     return response
 
 
@@ -276,6 +277,7 @@ def logout_all(response: Response, user: User = Depends(get_current_user),
         session.revoked_at = now
     db.commit()
     _clear_refresh_cookie(response)
+    response.status_code = status.HTTP_204_NO_CONTENT
     return response
 
 
@@ -300,6 +302,7 @@ def list_sessions(user: User = Depends(get_current_user),
 def revoke_session(session_id: uuid.UUID, response: Response, user: User = Depends(get_current_user),
                    db: Session = Depends(get_db)) -> Response:
     _revoke_session(db, session_id, user.id)
+    response.status_code = status.HTTP_204_NO_CONTENT
     return response
 
 
