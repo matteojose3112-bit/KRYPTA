@@ -98,13 +98,18 @@ def save_oauth_tokens(db: Session, workspace_id: uuid.UUID, user_id: uuid.UUID, 
         "client_secret": settings.gmail_client_secret, "redirect_uri": settings.gmail_redirect_uri,
         "grant_type": "authorization_code",
     })
-    if not tokens.get("access_token") or not tokens.get("refresh_token"):
+    if not tokens.get("access_token"):
+        raise GmailError("Google did not return an access token.")
+    connection = db.scalar(select(GmailConnection).where(GmailConnection.workspace_id == workspace_id))
+    refresh_token = tokens.get("refresh_token")
+    if not refresh_token and connection is not None:
+        refresh_token = _decrypt(connection.refresh_token_encrypted)
+    if not refresh_token:
         raise GmailError("Google did not return an offline refresh token. Revoke KRYPTA access in Google Account settings and reconnect.")
     profile = _google_userinfo(tokens["access_token"])
     email_address = (profile.get("email") or "").strip().lower()
-    if not email_address:
-        raise GmailError("Google did not return the connected Gmail address.")
-    connection = db.scalar(select(GmailConnection).where(GmailConnection.workspace_id == workspace_id))
+    if not email_address or profile.get("email_verified") is not True:
+        raise GmailError("Google did not return a verified account email address.")
     if connection is None:
         connection = GmailConnection(
             workspace_id=workspace_id, email_address=email_address,
@@ -114,7 +119,7 @@ def save_oauth_tokens(db: Session, workspace_id: uuid.UUID, user_id: uuid.UUID, 
         db.add(connection)
     connection.email_address = email_address
     connection.access_token_encrypted = _encrypt(tokens["access_token"])
-    connection.refresh_token_encrypted = _encrypt(tokens["refresh_token"])
+    connection.refresh_token_encrypted = _encrypt(refresh_token)
     connection.expires_at = datetime.now(timezone.utc) + timedelta(seconds=int(tokens.get("expires_in", 3600)))
     connection.scopes = tokens.get("scope", settings.gmail_scopes)
     connection.status = "connected"
@@ -170,3 +175,20 @@ def send_email(db: Session, connection: GmailConnection, recipient: str, subject
     if response.is_error:
         raise GmailError(f"Gmail could not send this message ({response.status_code}). Check recipient, account limits and Gmail API access.")
     return str(response.json().get("id", ""))
+
+
+
+def revoke_connection(connection: GmailConnection) -> None:
+    """Best-effort remote revocation; callers always delete local credentials."""
+    try:
+        response = httpx.post(
+            "https://oauth2.googleapis.com/revoke",
+            params={"token": _decrypt(connection.refresh_token_encrypted)},
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            timeout=10,
+        )
+        if response.is_error:
+            raise GmailError("Google did not confirm token revocation.")
+    except (httpx.RequestError, GmailError):
+        # Local credential deletion remains authoritative; admins can revoke KRYPTA in Google Account settings.
+        return
