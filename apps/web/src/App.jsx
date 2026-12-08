@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import DashboardPage from "./DashboardPage.jsx";
 import SecurityPage from "./SecurityPage.jsx";
+import GmailPage from "./GmailPage.jsx";
 
 const groups = [
   { title: "WORKSPACE", items: [["Overview","◫"],["Leads","⌁"],["Sales pipeline","⇢"],["Team & access","◎"],["Account security","⛨"]] },
-  { title: "OPERATIONS", items: [["Inbox & follow-ups","↗"],["Support","◌"],["Quotes","▤"],["Campaigns","◈"]] },
+  { title: "OPERATIONS", items: [["Gmail","✉"],["Inbox & follow-ups","↗"],["Support","◌"],["Quotes","▤"],["Campaigns","◈"]] },
   { title: "INTELLIGENCE", items: [["Analytics","⌁"],["Reports","▥"],["Automations","ϟ"],["Integrations","⛓"]] }
 ];
 
@@ -458,7 +459,7 @@ export default function App() {
   const [user,setUser]=useState(null);
   const [workspaces,setWorkspaces]=useState([]);
   const [workspaceId,setWorkspaceId]=useState(()=>sessionStorage.getItem("krypta_workspace")||"");
-  const [active,setActive]=useState(()=>new URLSearchParams(window.location.search).get("integration")==="hubspot"?"Integrations":"Overview");
+  const [active,setActive]=useState(()=>new URLSearchParams(window.location.search).get("integration")==="gmail"?"Gmail":new URLSearchParams(window.location.search).get("integration")==="hubspot"?"Integrations":"Overview");
   const [api,setApi]=useState("checking");
   const [authLoading,setAuthLoading]=useState(Boolean(sessionStorage.getItem("krypta_token")) && !authAction);
   const workspace=workspaces.find(w=>w.id===workspaceId)||workspaces[0];
@@ -515,7 +516,7 @@ export default function App() {
     <main className="main">
       <header className="topbar"><div className="crumb">Workspace <span>/</span> <b>{active}</b></div><div className="top-actions"><select className="workspace-switch" aria-label="Switch workspace" value={workspaceId} onChange={e=>changeWorkspace(e.target.value)}>{workspaces.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select><span className={"api-status "+api}><i/>{api==="connected"?"API connected":api==="checking"?"Checking API":"API offline"}</span><button className="filter" onClick={logout}>Sign out</button></div></header>
       <div className="page">
-        {active==="Leads"?<LeadsPage workspaceId={workspaceId}/>:active==="Sales pipeline"?<PipelinePage workspaceId={workspaceId}/>:active==="Team & access"?<TeamPage workspace={workspace} onWorkspaceCreated={createWorkspace} user={user}/>:active==="Integrations"?<HubSpotPage workspaceId={workspaceId} role={workspace?.role}/>:active==="Account security"?<SecurityPage onLogout={logout}/>:active==="Automations"?<AutomationsPage workspaceId={workspaceId} role={workspace?.role}/>:<DashboardPage workspaceId={workspaceId} onNavigate={setActive}/> }
+        {active==="Gmail"?<GmailPage workspaceId={workspaceId} role={workspace?.role}/>:active==="Leads"?<LeadsPage workspaceId={workspaceId}/>:active==="Sales pipeline"?<PipelinePage workspaceId={workspaceId}/>:active==="Team & access"?<TeamPage workspace={workspace} onWorkspaceCreated={createWorkspace} user={user}/>:active==="Integrations"?<HubSpotPage workspaceId={workspaceId} role={workspace?.role}/>:active==="Account security"?<SecurityPage onLogout={logout}/>:active==="Automations"?<AutomationsPage workspaceId={workspaceId} role={workspace?.role}/>:<DashboardPage workspaceId={workspaceId} onNavigate={setActive}/> }
       </div>
     </main>
   </div>;
