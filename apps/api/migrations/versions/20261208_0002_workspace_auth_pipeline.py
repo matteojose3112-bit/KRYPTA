@@ -50,18 +50,18 @@ def upgrade() -> None:
         bind.execute(sa.text(
             "INSERT INTO users (id,email,full_name,password_hash,is_active) "
             "VALUES (:id,:email,:name,:password_hash,:active)"
-        ), {"id": legacy_user_id, "email": "legacy-import@krypta.invalid",
+        ), {"id": str(legacy_user_id), "email": "legacy-import@krypta.invalid",
             "name": "Legacy import", "password_hash": "disabled-no-login", "active": False})
         bind.execute(sa.text(
             "INSERT INTO workspaces (id,name,slug) VALUES (:id,:name,:slug)"
-        ), {"id": legacy_workspace_id, "name": "Legacy imported leads", "slug": "legacy-import"})
+        ), {"id": str(legacy_workspace_id), "name": "Legacy imported leads", "slug": "legacy-import"})
         bind.execute(sa.text(
             "INSERT INTO memberships (id,user_id,workspace_id,role) VALUES (:id,:user_id,:workspace_id,:role)"
-        ), {"id": uuid.uuid4(), "user_id": legacy_user_id,
-            "workspace_id": legacy_workspace_id, "role": "owner"})
+        ), {"id": str(uuid.uuid4()), "user_id": str(legacy_user_id),
+            "workspace_id": str(legacy_workspace_id), "role": "owner"})
         bind.execute(sa.text(
             "UPDATE leads SET workspace_id=:workspace_id, created_by_user_id=:user_id"
-        ), {"workspace_id": legacy_workspace_id, "user_id": legacy_user_id})
+        ), {"workspace_id": str(legacy_workspace_id), "user_id": str(legacy_user_id)})
 
     with op.batch_alter_table("leads") as batch:
         batch.alter_column("workspace_id", existing_type=sa.Uuid(), nullable=False)
@@ -91,7 +91,7 @@ def upgrade() -> None:
             bind.execute(sa.text(
                 "INSERT INTO pipeline_stages (id,workspace_id,name,position,probability,is_won,is_lost) "
                 "VALUES (:id,:workspace_id,:name,:position,:probability,:won,:lost)"
-            ), {"id": uuid.uuid4(), "workspace_id": workspace_id, "name": name,
+            ), {"id": str(uuid.uuid4()), "workspace_id": str(workspace_id), "name": name,
                 "position": position, "probability": probability, "won": won, "lost": lost})
 
     op.create_table(
