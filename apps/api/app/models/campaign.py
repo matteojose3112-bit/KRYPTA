@@ -20,7 +20,7 @@ class Campaign(Base):
     content: Mapped[str | None] = mapped_column(String(160), nullable=True)
     term: Mapped[str | None] = mapped_column(String(160), nullable=True)
     landing_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
-    budget: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=0)
+    budget: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
     spend: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=0)
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="USD")
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft", index=True)
