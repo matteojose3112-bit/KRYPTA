@@ -186,9 +186,6 @@ def merge_lead(lead_id: uuid.UUID, target_lead_id: uuid.UUID,
         if getattr(target, field) in (None, "") and getattr(source, field) not in (None, ""):
             setattr(target, field, getattr(source, field))
     target.notes = _combine_notes(target.notes, source.notes)
-    status_rank = {"new": 0, "contacted": 1, "qualified": 2, "disqualified": 3}
-    if status_rank.get(source.status, 0) > status_rank.get(target.status, 0):
-        target.status = source.status
     for model in (Deal, Ticket, Quote):
         for linked in db.scalars(select(model).where(
             model.workspace_id == membership.workspace_id, model.lead_id == source.id)).all():

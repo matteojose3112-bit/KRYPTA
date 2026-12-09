@@ -106,6 +106,8 @@ def contact_merge_preview(contact_id: uuid.UUID, target_contact_id: uuid.UUID,
     if source.id == target.id:
         raise HTTPException(status_code=422, detail="Choose two different contacts")
     conflicts = []
+    if source.email.casefold() == target.email.casefold():
+        conflicts.append("Contacts share an email; resolve the email conflict before merging")
     if source.company_id and target.company_id and source.company_id != target.company_id:
         conflicts.append("Contacts belong to different companies; reconcile company ownership before merging")
     return _merge_preview(source, target, ("first_name", "last_name", "email", "phone", "job_title", "notes"),
