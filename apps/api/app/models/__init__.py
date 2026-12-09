@@ -5,6 +5,8 @@ from app.models.auth_token import AuthToken
 from app.models.automation import Automation, AutomationRun
 from app.models.background_job import BackgroundJob
 from app.models.campaign import Campaign
+from app.models.company import Company
+from app.models.contact import Contact
 from app.models.deal import Deal
 from app.models.hubspot_connection import HubSpotConnection, HubSpotObjectMap, IntegrationSyncRun
 from app.models.gmail_connection import GmailConnection
@@ -18,4 +20,4 @@ from app.models.ticket import Ticket, TicketComment
 from app.models.user import User
 from app.models.workspace import Workspace
 
-__all__ = ["Activity", "AuthAttempt", "AuthSession", "AuthToken", "Automation", "AutomationRun", "BackgroundJob", "Campaign", "Deal", "HubSpotConnection", "HubSpotObjectMap", "IntegrationSyncRun", "GmailConnection", "GmailSend", "GmailTemplate", "Lead", "Membership", "PipelineStage", "Quote", "QuoteLineItem", "Ticket", "TicketComment", "User", "Workspace"]
+__all__ = ["Activity", "AuthAttempt", "AuthSession", "AuthToken", "Automation", "AutomationRun", "BackgroundJob", "Campaign", "Company", "Contact", "Deal", "HubSpotConnection", "HubSpotObjectMap", "IntegrationSyncRun", "GmailConnection", "GmailSend", "GmailTemplate", "Lead", "Membership", "PipelineStage", "Quote", "QuoteLineItem", "Ticket", "TicketComment", "User", "Workspace"]
