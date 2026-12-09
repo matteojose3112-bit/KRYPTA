@@ -5,6 +5,9 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 ## [Unreleased]
 
 ### Added
+- Workspace-scoped unified customer timeline API joining lead, deal, quote and ticket audit events, ticket notes, and outbound Gmail send metadata.
+- Exact normalized lead-email matching for Gmail history; message bodies are not exposed or stored.
+- API tests for linked timeline records, email isolation and unknown customer handling.
 - Workspace-scoped campaign management with channel, UTM source/medium/campaign/content/term, landing page, budget, spend, status and date tracking.
 - Lead-level campaign association with workspace validation and lead form campaign picker.
 - Campaign performance reporting for attributed leads, qualification, linked deals, won revenue by currency, cost per lead and same-currency ROAS.
@@ -74,6 +77,7 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 
 ### Changed
 - Added the Campaigns destination to workspace navigation and campaign attribution controls to lead creation.
+- Added a documented customer timeline endpoint; timeline data is joined only through explicit lead relationships or exact recipient email matching within the active workspace.
 - Added the Quotes & proposals destination to workspace navigation with API and responsive workspace UI.
 - Added the Analytics destination to workspace navigation and documented the new analytics endpoint and metric semantics.
 - Replaced the illustrative dashboard with workspace-scoped live CRM metrics and date filters.
