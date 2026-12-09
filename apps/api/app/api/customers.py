@@ -99,6 +99,8 @@ def merge_contact(contact_id: uuid.UUID, target_contact_id: uuid.UUID, user: Use
         raise HTTPException(status_code=422, detail="Choose two different contacts")
     if source.email.casefold() == target.email.casefold():
         raise HTTPException(status_code=409, detail="Contacts share an email; resolve the email conflict before merging")
+    if source.company_id and target.company_id and source.company_id != target.company_id:
+        raise HTTPException(status_code=409, detail="Contacts belong to different companies; reconcile company ownership before merging")
     if not target.company_id and source.company_id:
         target.company_id = source.company_id
     for field in ("phone", "job_title", "notes"):

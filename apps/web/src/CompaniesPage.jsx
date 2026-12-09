@@ -17,7 +17,7 @@ export default function CompaniesPage({ workspaceId }) {
   const [tab,setTab]=useState("companies"), [companies,setCompanies]=useState([]), [contacts,setContacts]=useState([]);
   const [search,setSearch]=useState(""), [companyForm,setCompanyForm]=useState(emptyCompany), [contactForm,setContactForm]=useState(emptyContact);
   const [editing,setEditing]=useState(null), [showForm,setShowForm]=useState(false), [busy,setBusy]=useState(false);
-  const [loading,setLoading]=useState(true), [error,setError]=useState("");
+  const [loading,setLoading]=useState(true), [error,setError]=useState("");\n  const [companyDuplicates,setCompanyDuplicates]=useState([]),[contactDuplicates,setContactDuplicates]=useState([]);
   async function load(){
     setLoading(true);setError("");
     try{
@@ -27,6 +27,20 @@ export default function CompaniesPage({ workspaceId }) {
     }catch(err){setError(err.message);}finally{setLoading(false);}
   }
   useEffect(()=>{load();},[workspaceId,search]);
+
+  async function mergeCandidate(kind,candidate){
+    const sourceLabel=candidate.source_name,targetLabel=candidate.target_name;
+    const message=kind==="company"
+      ? `Merge "${sourceLabel}" into "${targetLabel}"? All contacts, leads, deals, tickets and quotes will be reassigned. The source company will be removed.`
+      : `Merge "${sourceLabel}" into "${targetLabel}"? Linked leads, deals, tickets and quotes will be reassigned. The source contact will be removed.`;
+    if(!window.confirm(message))return;
+    setBusy(true);setError("");
+    try{
+      const params=new URLSearchParams(kind==="company"?{target_company_id:candidate.target_id}:{target_contact_id:candidate.target_id});
+      await api(`/api/v1/${kind==="company"?"companies":"contacts"}/${candidate.source_id}/merge?${params}`,{method:"POST"});
+      await load();
+    }catch(err){setError(err.message);}finally{setBusy(false);}
+  }
   function create(){setEditing(null);setCompanyForm(emptyCompany);setContactForm(emptyContact);setShowForm(true);setError("");}
   function edit(row){setEditing(row);if(tab==="companies")setCompanyForm({...emptyCompany,...row,employee_count:row.employee_count??""});else setContactForm({...emptyContact,...row,company_id:row.company_id||""});setShowForm(true);setError("");}
   async function save(event){
@@ -49,6 +63,12 @@ export default function CompaniesPage({ workspaceId }) {
     <div className="leads-heading"><div><p className="eyebrow">CUSTOMER RELATIONSHIP MANAGEMENT</p><h1>Companies & contacts</h1><p className="muted">Build a customer directory and connect people to the organizations they represent.</p></div><button className="primary" onClick={create}>＋ Add {tab==="companies"?"company":"contact"}</button></div>
     <div className="companies-toolbar"><div className="companies-tabs"><button className={tab==="companies"?"active":""} onClick={()=>{setTab("companies");setShowForm(false);}}>Companies <b>{companies.length}</b></button><button className={tab==="contacts"?"active":""} onClick={()=>{setTab("contacts");setShowForm(false);}}>Contacts <b>{contacts.length}</b></button></div><input className="ticket-search" aria-label="Search directory" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search name, domain, email or role…"/></div>
     {error&&<div className="form-error" role="alert">{error}</div>}
+
+    {(companyDuplicates.length>0||contactDuplicates.length>0)&&<div className="panel companies-duplicates">
+      <div className="panel-head"><div><p className="eyebrow">DATA QUALITY</p><h2>Possible duplicate records</h2><p className="muted">Review each match before merging. Merges are permanent and preserve linked CRM history.</p></div><span className="connection-pill">{companyDuplicates.length+contactDuplicates.length} candidates</span></div>
+      {companyDuplicates.length>0&&<div className="duplicate-group"><h3>Companies</h3>{companyDuplicates.map((item,index)=><div className="duplicate-row" key={item.source_id+item.target_id}><div><strong>{item.source_name}</strong><span> → {item.target_name}</span><small>{item.match_basis==="matching_domain"?"Same website domain":"Same normalized company name"}</small></div><button className="filter" disabled={busy} onClick={()=>mergeCandidate("company",item)}>Merge into {item.target_name}</button></div>)}</div>}
+      {contactDuplicates.length>0&&<div className="duplicate-group"><h3>Contacts</h3>{contactDuplicates.map(item=><div className="duplicate-row" key={item.source_id+item.target_id}><div><strong>{item.source_name}</strong><span> → {item.target_name}</span><small>{item.match_basis==="matching_email"?"Same email address":"Same name and phone number"}</small></div><button className="filter" disabled={busy} onClick={()=>mergeCandidate("contact",item)}>Merge into {item.target_name}</button></div>)}</div>}
+    </div>}
     {showForm&&<form className="panel companies-form" onSubmit={save}><div className="panel-head"><div><p className="eyebrow">{editing?"UPDATE RECORD":"NEW RECORD"}</p><h2>{editing?"Edit":"Create"} {tab==="companies"?"company":"contact"}</h2></div><button type="button" className="filter" onClick={()=>setShowForm(false)}>Close ×</button></div>
       {tab==="companies"?<div className="companies-form-grid">
         <label>Company name<input required minLength="2" maxLength="180" value={companyForm.name} onChange={e=>setCompanyForm({...companyForm,name:e.target.value})}/></label>
