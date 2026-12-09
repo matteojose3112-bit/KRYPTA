@@ -17,8 +17,8 @@ class CampaignBase(BaseModel):
     content: str | None = Field(default=None, max_length=160)
     term: str | None = Field(default=None, max_length=160)
     landing_url: str | None = Field(default=None, max_length=1000)
-    budget: Decimal = Field(default=0, ge=0, le=999999999999)
-    spend: Decimal = Field(default=0, ge=0, le=999999999999)
+    budget: Decimal = Field(default=Decimal("0.00"), ge=0, le=999999999999)
+    spend: Decimal = Field(default=Decimal("0.00"), ge=0, le=999999999999)
     currency: str = Field(default="USD", min_length=3, max_length=3, pattern="^[A-Za-z]{3}$")
     status: CampaignStatus = "draft"
     start_date: date | None = None
