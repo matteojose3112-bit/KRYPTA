@@ -35,7 +35,9 @@ def upgrade() -> None:
     )
     op.create_index("ix_campaigns_workspace_id", "campaigns", ["workspace_id"])
     op.create_index("ix_campaigns_status", "campaigns", ["status"])
-    op.add_column("leads", sa.Column("campaign_id", sa.Uuid(), sa.ForeignKey("campaigns.id", ondelete="SET NULL"), nullable=True))
+    with op.batch_alter_table("leads") as batch:
+        batch.add_column(sa.Column("campaign_id", sa.Uuid(), nullable=True))
+        batch.create_foreign_key("fk_leads_campaign_id_campaigns", "campaigns", ["campaign_id"], ["id"], ondelete="SET NULL")
     op.create_index("ix_leads_campaign_id", "leads", ["campaign_id"])
 
 
