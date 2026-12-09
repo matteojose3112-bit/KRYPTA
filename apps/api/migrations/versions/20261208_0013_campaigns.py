@@ -43,7 +43,9 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_index("ix_leads_campaign_id", table_name="leads")
-    op.drop_column("leads", "campaign_id")
+    with op.batch_alter_table("leads") as batch:
+        batch.drop_constraint("fk_leads_campaign_id_campaigns", type_="foreignkey")
+        batch.drop_column("campaign_id")
     op.drop_index("ix_campaigns_status", table_name="campaigns")
     op.drop_index("ix_campaigns_workspace_id", table_name="campaigns")
     op.drop_table("campaigns")
