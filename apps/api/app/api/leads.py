@@ -123,7 +123,7 @@ def lead_duplicates(membership: Membership = Depends(get_current_membership), db
     return candidates[:250]
 
 
-def _lead_merge_summary(db: Session, workspace_id: uuid.UUID, source: Lead, target: Lead) -> dict:
+def _combine_notes(target_notes: str | None, source_notes: str | None) -> str | None:\n    if not source_notes: return target_notes\n    if not target_notes: return source_notes\n    if source_notes.strip() in target_notes: return target_notes\n    return f"{target_notes.rstrip()}\\n\\n--- Merged record notes ---\\n{source_notes.strip()}"\n\ndef _lead_merge_summary(db: Session, workspace_id: uuid.UUID, source: Lead, target: Lead) -> dict:
     counts = {}
     for key, model in (("deals", Deal), ("tickets", Ticket), ("quotes", Quote)):
         counts[key] = db.scalar(select(func.count()).select_from(model).where(
@@ -175,10 +175,10 @@ def merge_lead(lead_id: uuid.UUID, target_lead_id: uuid.UUID,
     preview = _lead_merge_summary(db, membership.workspace_id, source, target)
     if preview["conflicts"]:
         raise HTTPException(status_code=409, detail={"message": "Resolve linked-record conflicts before merging", "conflicts": preview["conflicts"]})
-    for field in ("first_name", "last_name", "company", "source", "notes", "assigned_to_user_id", "campaign_id", "company_id", "contact_id"):
+    for field in ("first_name", "last_name", "company", "source", "assigned_to_user_id", "campaign_id", "company_id", "contact_id"):
         if getattr(target, field) in (None, "") and getattr(source, field) not in (None, ""):
             setattr(target, field, getattr(source, field))
-    status_rank = {"new": 0, "contacted": 1, "qualified": 2, "disqualified": 3}
+    target.notes = _combine_notes(target.notes, source.notes)\n    status_rank = {"new": 0, "contacted": 1, "qualified": 2, "disqualified": 3}
     if status_rank.get(source.status, 0) > status_rank.get(target.status, 0):
         target.status = source.status
     for model in (Deal, Ticket, Quote):
