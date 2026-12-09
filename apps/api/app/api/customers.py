@@ -34,7 +34,7 @@ def _normalized_domain(value: str | None) -> str:
 
 
 def _normalized_phone(value: str | None) -> str:
-    return re.sub(r"\\D", "", value or "")
+    return re.sub(r"\D", "", value or "")
 
 
 
