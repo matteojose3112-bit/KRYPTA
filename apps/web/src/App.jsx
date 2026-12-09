@@ -179,7 +179,7 @@ function LeadsPage({ workspaceId }) {
       const payload = { ...form, assigned_to_user_id: form.assigned_to_user_id || null, campaign_id: form.campaign_id || null };
       const response = await apiFetch("/api/v1/leads", { method: "POST", body: JSON.stringify(payload) });
       if (!response.ok) await responseError(response, "Unable to create lead.");
-      setForm({ first_name: "", last_name: "", email: "", company: "", source: "Website", notes: "", assigned_to_user_id: "" });
+      setForm({ first_name: "", last_name: "", email: "", company: "", source: "Website", notes: "", assigned_to_user_id: "", campaign_id: "" });
       setShowForm(false); await loadLeads();
     } catch (err) { setFormError(err.message || "Unable to create lead."); }
     finally { setSaving(false); }
