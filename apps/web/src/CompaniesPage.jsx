@@ -17,13 +17,14 @@ export default function CompaniesPage({ workspaceId }) {
   const [tab,setTab]=useState("companies"), [companies,setCompanies]=useState([]), [contacts,setContacts]=useState([]);
   const [search,setSearch]=useState(""), [companyForm,setCompanyForm]=useState(emptyCompany), [contactForm,setContactForm]=useState(emptyContact);
   const [editing,setEditing]=useState(null), [showForm,setShowForm]=useState(false), [busy,setBusy]=useState(false);
-  const [loading,setLoading]=useState(true), [error,setError]=useState("");\n  const [companyDuplicates,setCompanyDuplicates]=useState([]),[contactDuplicates,setContactDuplicates]=useState([]);
+  const [loading,setLoading]=useState(true), [error,setError]=useState("");
+  const [companyDuplicates,setCompanyDuplicates]=useState([]),[contactDuplicates,setContactDuplicates]=useState([]);
   async function load(){
     setLoading(true);setError("");
     try{
       const params=new URLSearchParams({limit:"250"});if(search.trim())params.set("search",search.trim());
-      const [co,ct]=await Promise.all([api(`/api/v1/companies?${params}`),api(`/api/v1/contacts?${params}`)]);
-      setCompanies(co);setContacts(ct);
+      const [co,ct,cd,td]=await Promise.all([api(`/api/v1/companies?${params}`),api(`/api/v1/contacts?${params}`),api("/api/v1/companies/duplicates"),api("/api/v1/contacts/duplicates")]);
+      setCompanies(co);setContacts(ct);setCompanyDuplicates(cd);setContactDuplicates(td);
     }catch(err){setError(err.message);}finally{setLoading(false);}
   }
   useEffect(()=>{load();},[workspaceId,search]);
