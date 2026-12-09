@@ -146,9 +146,9 @@ def _lead_merge_summary(db: Session, workspace_id: uuid.UUID, source: Lead, targ
     fields = []
     for field in ("first_name", "last_name", "email", "company", "source", "status", "notes"):
         source_value, target_value = getattr(source, field), getattr(target, field)
-        result = target_value if target_value not in (None, "") else source_value
-        fields.append({"field": field, "source": source_value, "target": target_value, "result": result,
-                       "decision": "keep_target" if target_value not in (None, "") else "use_source"})
+        result = _combine_notes(target_value, source_value) if field == "notes" else (target_value if target_value not in (None, "") else source_value)
+        decision = "combine_notes" if field == "notes" and source_value and target_value else ("keep_target" if target_value not in (None, "") else "use_source")
+        fields.append({"field": field, "source": source_value, "target": target_value, "result": result, "decision": decision})
     return {"source": {"id": str(source.id), "name": f"{source.first_name} {source.last_name}"},
             "target": {"id": str(target.id), "name": f"{target.first_name} {target.last_name}"},
             "counts": counts, "fields": fields, "conflicts": conflicts,

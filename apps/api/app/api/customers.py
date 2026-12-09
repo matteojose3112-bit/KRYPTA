@@ -52,9 +52,10 @@ def _merge_company(db: Session, workspace_id: uuid.UUID, source: Company, target
         for row in db.scalars(select(model).where(model.workspace_id == workspace_id, model.company_id == source.id)).all():
             row.company_id = target.id
     # Preserve useful source attributes where the surviving record is blank.
-    for field in ("domain", "industry", "website", "phone", "employee_count", "notes"):
+    for field in ("domain", "industry", "website", "phone", "employee_count"):
         if not getattr(target, field) and getattr(source, field):
             setattr(target, field, getattr(source, field))
+    target.notes = _combine_notes(target.notes, source.notes)
     _audit(db, workspace_id, actor_id, "company", target.id, "merged", f"Merged company {source.name} into {target.name}")
     _audit(db, workspace_id, actor_id, "company", source.id, "merged_into", f"Merged into company {target.name}")
     db.delete(source)
@@ -76,9 +77,9 @@ def _merge_preview(source, target, fields, counts, conflicts=None):
     rows = []
     for field in fields:
         left, right = getattr(source, field), getattr(target, field)
-        result = right if right not in (None, "") else left
-        rows.append({"field": field, "source": left, "target": right, "result": result,
-                     "decision": "keep_target" if right not in (None, "") else "use_source"})
+        result = _combine_notes(right, left) if field == "notes" else (right if right not in (None, "") else left)
+        decision = "combine_notes" if field == "notes" and left and right else ("keep_target" if right not in (None, "") else "use_source")
+        rows.append({"field": field, "source": left, "target": right, "result": result, "decision": decision})
     return {"source": {"id": str(source.id), "name": getattr(source, "name", None) or
                        f"{getattr(source, 'first_name', '')} {getattr(source, 'last_name', '')}".strip()},
             "target": {"id": str(target.id), "name": getattr(target, "name", None) or
@@ -161,9 +162,10 @@ def merge_contact(contact_id: uuid.UUID, target_contact_id: uuid.UUID, user: Use
         raise HTTPException(status_code=409, detail="Contacts belong to different companies; reconcile company ownership before merging")
     if not target.company_id and source.company_id:
         target.company_id = source.company_id
-    for field in ("phone", "job_title", "notes"):
+    for field in ("phone", "job_title"):
         if not getattr(target, field) and getattr(source, field):
             setattr(target, field, getattr(source, field))
+    target.notes = _combine_notes(target.notes, source.notes)
     for model in (Lead, Deal, Ticket, Quote):
         for row in db.scalars(select(model).where(model.workspace_id == membership.workspace_id, model.contact_id == source.id)).all():
             row.contact_id = target.id
