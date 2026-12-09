@@ -94,3 +94,19 @@ def test_quote_links_workspace_lead_and_rounds_money(client):
     assert quote["lead_id"] == lead_id
     assert Decimal(quote["items"][0]["unit_price"]) == Decimal("1.01")
     assert Decimal(quote["total"]) == Decimal("1.01")
+
+
+def test_quote_company_contact_links_and_update(client):
+    company = client.post("/api/v1/customers/companies", json={"name":"Northwind"})
+    assert company.status_code == 201, company.text
+    company_id = company.json()["id"]
+    contact = client.post("/api/v1/customers/contacts", json={"first_name":"Alex","last_name":"Kim","email":"alex@northwind.example","company_id":company_id})
+    assert contact.status_code == 201, contact.text
+    contact_id = contact.json()["id"]
+    created = client.post("/api/v1/quotes", json={"title":"Northwind services","currency":"USD","company_id":company_id,"contact_id":contact_id,"items":[{"description":"Support","quantity":"1","unit_price":"250"}]})
+    assert created.status_code == 201, created.text
+    assert created.json()["company_id"] == company_id and created.json()["contact_id"] == contact_id
+    updated = client.patch(f"/api/v1/quotes/{created.json()['id']}", json={"contact_id":None})
+    assert updated.status_code == 200 and updated.json()["contact_id"] is None
+    invalid = client.post("/api/v1/quotes", json={"title":"Wrong customer","currency":"USD","company_id":"00000000-0000-0000-0000-000000000001","items":[{"description":"Work","quantity":"1","unit_price":"10"}]})
+    assert invalid.status_code == 422
