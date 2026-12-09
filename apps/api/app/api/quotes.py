@@ -91,6 +91,13 @@ def _get_quote(db: Session, workspace_id: uuid.UUID, quote_id: uuid.UUID) -> Quo
         raise HTTPException(status_code=404, detail="Quote not found")
     return quote
 
+def _expire_if_needed(db: Session, quote: Quote) -> None:
+    if quote.status == "sent" and quote.valid_until and quote.valid_until < date.today():
+        quote.status = "expired"
+        db.add(Activity(workspace_id=quote.workspace_id, actor_user_id=None, entity_type="quote", entity_id=quote.id, action="expired", summary=f"Quote {quote.quote_number} expired"))
+        db.commit()
+        db.refresh(quote)
+
 def _read(db: Session, quote: Quote) -> dict:
     items = list(db.scalars(select(QuoteLineItem).where(QuoteLineItem.quote_id == quote.id, QuoteLineItem.workspace_id == quote.workspace_id).order_by(QuoteLineItem.position, QuoteLineItem.id)).all())
     return {**{key: getattr(quote, key) for key in ("id","workspace_id","lead_id","created_by_user_id","quote_number","title","customer_name","customer_email","currency","status","valid_until","notes","subtotal","total","created_at","updated_at")}, "items": items}
@@ -116,7 +123,9 @@ def list_quotes(status_filter: QuoteStatus | None = Query(default=None, alias="s
     if search:
         term = f"%{search.strip()}%"
         query = query.where(Quote.title.ilike(term) | Quote.quote_number.ilike(term) | Quote.customer_name.ilike(term) | Quote.customer_email.ilike(term))
-    return [_read(db, quote) for quote in db.scalars(query).all()]
+    quotes = list(db.scalars(query).all())
+    for quote in quotes: _expire_if_needed(db, quote)
+    return [_read(db, quote) for quote in quotes]
 
 @router.post("", response_model=QuoteRead, status_code=status.HTTP_201_CREATED)
 def create_quote(payload: QuoteCreate, user: User = Depends(get_current_user), membership: Membership = Depends(require_roles("owner","admin","member")), db: Session = Depends(get_db)):
@@ -132,7 +141,9 @@ def create_quote(payload: QuoteCreate, user: User = Depends(get_current_user), m
 
 @router.get("/{quote_id}", response_model=QuoteRead)
 def get_quote(quote_id: uuid.UUID, membership: Membership = Depends(get_current_membership), db: Session = Depends(get_db)):
-    return _read(db, _get_quote(db, membership.workspace_id, quote_id))
+    quote = _get_quote(db, membership.workspace_id, quote_id)
+    _expire_if_needed(db, quote)
+    return _read(db, quote)
 
 @router.patch("/{quote_id}", response_model=QuoteRead)
 def update_quote(quote_id: uuid.UUID, payload: QuoteUpdate, user: User = Depends(get_current_user), membership: Membership = Depends(require_roles("owner","admin","member")), db: Session = Depends(get_db)):
@@ -161,6 +172,7 @@ def update_quote(quote_id: uuid.UUID, payload: QuoteUpdate, user: User = Depends
 @router.post("/{quote_id}/decision", response_model=QuoteRead)
 def decide_quote(quote_id: uuid.UUID, decision: Literal["approved","rejected"], user: User = Depends(get_current_user), membership: Membership = Depends(require_roles("owner","admin","member")), db: Session = Depends(get_db)):
     quote = _get_quote(db, membership.workspace_id, quote_id)
+    _expire_if_needed(db, quote)
     if quote.status != "sent":
         raise HTTPException(status_code=409, detail="Only sent quotes can be approved or rejected")
     if quote.valid_until and quote.valid_until < date.today():
