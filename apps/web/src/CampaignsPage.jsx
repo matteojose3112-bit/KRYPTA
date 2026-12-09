@@ -82,12 +82,12 @@ export default function CampaignsPage({workspaceId}) {
     try{await campaignRequest("/api/v1/campaigns/"+selected,{method:"PATCH",body:JSON.stringify({status:next})});await load();}
     catch(e){setError(e.message);}finally{setBusy(false);}
   }
-  const totals=useMemo(()=>({active:campaigns.filter(x=>x.status==="active").length,spend:campaigns.reduce((sum,x)=>sum+Number(x.spend||0),0)}),[campaigns]);
+  const totals=useMemo(()=>({active:campaigns.filter(x=>x.status==="active").length,withSpend:campaigns.filter(x=>Number(x.spend||0)>0).length}),[campaigns]);
   const current=campaigns.find(x=>x.id===selected);
   return <section className="campaigns-page">
     <div className="leads-heading"><div><p className="eyebrow">ACQUISITION / ATTRIBUTION</p><h1>Campaigns</h1><p className="muted">Track channel investment, attach campaign touchpoints to leads, and measure downstream pipeline outcomes.</p></div><button className="primary" onClick={startCreate}>＋ New campaign</button></div>
     {error&&<div className="leads-error" role="alert">{error}<button className="text-link" onClick={()=>setError("")}>Dismiss</button></div>}
-    <div className="quote-summary"><article className="panel"><small>CAMPAIGNS IN VIEW</small><strong>{campaigns.length}</strong></article><article className="panel"><small>ACTIVE</small><strong>{totals.active}</strong></article><article className="panel"><small>RECORDED SPEND</small><strong>{totals.spend.toLocaleString()}</strong><small>Raw amounts across currencies; review each campaign's currency</small></article><article className="panel"><small>ATTRIBUTED LEADS</small><strong>{performance?performance.leads:"—"}</strong><small>Selected campaign</small></article></div>
+    <div className="quote-summary"><article className="panel"><small>CAMPAIGNS IN VIEW</small><strong>{campaigns.length}</strong></article><article className="panel"><small>ACTIVE</small><strong>{totals.active}</strong></article><article className="panel"><small>CAMPAIGNS WITH SPEND</small><strong>{totals.withSpend}</strong><small>Spend is reported in each campaign currency</small></article><article className="panel"><small>ATTRIBUTED LEADS</small><strong>{performance?performance.leads:"—"}</strong><small>Selected campaign</small></article></div>
     {showForm&&<form className="panel quote-form" onSubmit={save}>
       <div className="panel-head"><div><p className="eyebrow">{editing?"EDIT CAMPAIGN":"NEW CAMPAIGN"}</p><h2>{editing?"Campaign settings":"Campaign details"}</h2></div><button type="button" className="filter" onClick={()=>setShowForm(false)}>Close ×</button></div>
       <div className="quote-form-grid">
