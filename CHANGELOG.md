@@ -1,5 +1,14 @@
 # Changelog
 
+## Sprint 12 — Started
+- Began the Integration Reliability & Sync sprint. Initial focus is moving HubSpot imports onto the durable worker queue, enforcing idempotent per-workspace sync execution, and adding recoverable retry/conflict handling. No bidirectional writes are enabled by this planning entry.
+
+## Sprint 11 — Completed
+- Delivered workspace-scoped company/contact management and relationships across leads, deals, support tickets and quotes.
+- Delivered normalized duplicate detection, explainable confidence scores, merge previews and relationship-preserving owner/admin merges.
+- Verified with GitHub Actions run #331: 90 API tests passed; React production build and migrations passed.
+
+
 ## Unreleased
 - Link workspace-scoped company and contact records to leads and deals, validate cross-tenant references, and expose associated identity details and audit activity in customer timelines.
 
