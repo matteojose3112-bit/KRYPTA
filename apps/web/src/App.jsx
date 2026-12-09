@@ -140,6 +140,8 @@ function LeadsPage({ workspaceId }) {
   const [leads, setLeads] = useState([]);
   const [members, setMembers] = useState([]);
   const [campaigns, setCampaigns] = useState([]);
+  const [companies, setCompanies] = useState([]);
+  const [contacts, setContacts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
@@ -149,7 +151,7 @@ function LeadsPage({ workspaceId }) {
   const [formError, setFormError] = useState("");
   const [selectedHistory, setSelectedHistory] = useState(null);
   const [history, setHistory] = useState([]);
-  const [form, setForm] = useState({ first_name: "", last_name: "", email: "", company: "", source: "Website", notes: "", assigned_to_user_id: "", campaign_id: "" });
+  const [form, setForm] = useState({ first_name: "", last_name: "", email: "", company: "", company_id: "", contact_id: "", source: "Website", notes: "", assigned_to_user_id: "", campaign_id: "" });
 
   async function loadLeads() {
     setLoading(true); setError("");
@@ -167,21 +169,28 @@ function LeadsPage({ workspaceId }) {
     const response = await apiFetch("/api/v1/campaigns");
     if (response.ok) setCampaigns(await response.json());
   }
+  async function loadCustomerRecords() {
+    const [companyResponse, contactResponse] = await Promise.all([
+      apiFetch("/api/v1/companies?limit=250"), apiFetch("/api/v1/contacts?limit=250")
+    ]);
+    if (companyResponse.ok) setCompanies(await companyResponse.json());
+    if (contactResponse.ok) setContacts(await contactResponse.json());
+  }
   async function loadMembers() {
     if (!workspaceId) return;
     const response = await apiFetch(`/api/v1/workspaces/${workspaceId}/members`);
     if (response.ok) setMembers(await response.json());
   }
   useEffect(() => { loadLeads(); }, [search, status, workspaceId]);
-  useEffect(() => { loadMembers(); loadCampaigns(); }, [workspaceId]);
+  useEffect(() => { loadMembers(); loadCampaigns(); loadCustomerRecords(); }, [workspaceId]);
 
   async function createLead(event) {
     event.preventDefault(); setSaving(true); setFormError("");
     try {
-      const payload = { ...form, assigned_to_user_id: form.assigned_to_user_id || null, campaign_id: form.campaign_id || null };
+      const payload = { ...form, assigned_to_user_id: form.assigned_to_user_id || null, campaign_id: form.campaign_id || null, company_id: form.company_id || null, contact_id: form.contact_id || null };
       const response = await apiFetch("/api/v1/leads", { method: "POST", body: JSON.stringify(payload) });
       if (!response.ok) await responseError(response, "Unable to create lead.");
-      setForm({ first_name: "", last_name: "", email: "", company: "", source: "Website", notes: "", assigned_to_user_id: "", campaign_id: "" });
+      setForm({ first_name: "", last_name: "", email: "", company: "", company_id: "", contact_id: "", source: "Website", notes: "", assigned_to_user_id: "", campaign_id: "" });
       setShowForm(false); await loadLeads();
     } catch (err) { setFormError(err.message || "Unable to create lead."); }
     finally { setSaving(false); }
@@ -216,6 +225,8 @@ function LeadsPage({ workspaceId }) {
         <label>Last name<input required maxLength="80" value={form.last_name} onChange={e=>setForm({...form,last_name:e.target.value})} placeholder="Mitchell"/></label>
         <label>Email<input required type="email" maxLength="254" value={form.email} onChange={e=>setForm({...form,email:e.target.value})} placeholder="jordan@company.com"/></label>
         <label>Company<input maxLength="160" value={form.company} onChange={e=>setForm({...form,company:e.target.value})} placeholder="Company name"/></label>
+        <label>Company record<select value={form.company_id} onChange={e=>setForm({...form,company_id:e.target.value,contact_id:contacts.some(c=>c.id===form.contact_id&&c.company_id!==e.target.value)?"":form.contact_id})}><option value="">No linked company</option>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label>Contact record<select value={form.contact_id} onChange={e=>{const contact=contacts.find(c=>c.id===e.target.value);setForm({...form,contact_id:e.target.value,company_id:contact?.company_id||""});}}><option value="">No linked contact</option>{contacts.filter(c=>!form.company_id||c.company_id===form.company_id).map(c=><option key={c.id} value={c.id}>{c.first_name} {c.last_name} · {c.email}</option>)}</select></label>
         <label>Lead source<select value={form.source} onChange={e=>setForm({...form,source:e.target.value})}><option>Website</option><option>Referral</option><option>LinkedIn</option><option>Campaign</option><option>Other</option></select></label>
         <label>Campaign attribution<select value={form.campaign_id} onChange={e=>setForm({...form,campaign_id:e.target.value})}><option value="">Unattributed</option>{campaigns.map(c=><option key={c.id} value={c.id}>{c.name} · {c.source||c.channel}</option>)}</select></label>
         <label>Assign to<select value={form.assigned_to_user_id} onChange={e=>setForm({...form,assigned_to_user_id:e.target.value})}><option value="">Unassigned</option>{members.map(m=><option key={m.user.id} value={m.user.id}>{m.user.full_name}</option>)}</select></label>
@@ -228,7 +239,7 @@ function LeadsPage({ workspaceId }) {
     {error && <div className="leads-error">{error} <button onClick={loadLeads}>Retry</button></div>}
     <div className="panel leads-table-wrap">
       {loading ? <div className="leads-state">Loading leads...</div> : leads.length === 0 ? <div className="leads-state"><b>No leads found</b><span>{search || status !== "all" ? "Try changing your search or filters." : "Create your first lead to start building your pipeline."}</span>{!search && status === "all" && <button className="text-link" onClick={()=>setShowForm(true)}>＋ Create your first lead</button>}</div> :
-      <table className="leads-table"><thead><tr><th>CONTACT</th><th>COMPANY</th><th>CAMPAIGN</th><th>OWNER</th><th>STATUS</th><th>ADDED</th><th>HISTORY</th><th/></tr></thead><tbody>{leads.map(lead=><tr key={lead.id}><td><strong>{lead.first_name} {lead.last_name}</strong><small>{lead.email}</small></td><td>{lead.company || "—"}</td><td><select className="owner-select" aria-label={`Campaign attribution for ${lead.first_name}`} value={lead.campaign_id || ""} onChange={e=>updateLead(lead,{campaign_id:e.target.value || null})}><option value="">Unattributed</option>{campaigns.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></td><td><select className="owner-select" aria-label={`Owner for ${lead.first_name}`} value={lead.assigned_to_user_id || ""} onChange={e=>updateLead(lead,{assigned_to_user_id:e.target.value || null})}><option value="">Unassigned</option>{members.map(m=><option key={m.user.id} value={m.user.id}>{m.user.full_name}</option>)}</select></td><td><select className={`status-select status-${lead.status}`} aria-label={`Status for ${lead.first_name}`} value={lead.status} onChange={e=>updateLead(lead,{status:e.target.value})}><option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option><option value="disqualified">Disqualified</option></select></td><td>{new Date(lead.created_at).toLocaleDateString()}</td><td><button className="filter" onClick={()=>showActivity(lead)}>View</button></td><td><button className="delete-lead" aria-label={`Delete ${lead.first_name}`} onClick={()=>removeLead(lead)}>×</button></td></tr>)}</tbody></table>}
+      <table className="leads-table"><thead><tr><th>CONTACT</th><th>COMPANY</th><th>CAMPAIGN</th><th>OWNER</th><th>STATUS</th><th>ADDED</th><th>HISTORY</th><th/></tr></thead><tbody>{leads.map(lead=><tr key={lead.id}><td><strong>{lead.first_name} {lead.last_name}</strong><small>{lead.email}</small></td><td>{companies.find(c=>c.id===lead.company_id)?.name || lead.company || "—"}</td><td><select className="owner-select" aria-label={`Campaign attribution for ${lead.first_name}`} value={lead.campaign_id || ""} onChange={e=>updateLead(lead,{campaign_id:e.target.value || null})}><option value="">Unattributed</option>{campaigns.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></td><td><select className="owner-select" aria-label={`Owner for ${lead.first_name}`} value={lead.assigned_to_user_id || ""} onChange={e=>updateLead(lead,{assigned_to_user_id:e.target.value || null})}><option value="">Unassigned</option>{members.map(m=><option key={m.user.id} value={m.user.id}>{m.user.full_name}</option>)}</select></td><td><select className={`status-select status-${lead.status}`} aria-label={`Status for ${lead.first_name}`} value={lead.status} onChange={e=>updateLead(lead,{status:e.target.value})}><option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option><option value="disqualified">Disqualified</option></select></td><td>{new Date(lead.created_at).toLocaleDateString()}</td><td><button className="filter" onClick={()=>showActivity(lead)}>View</button></td><td><button className="delete-lead" aria-label={`Delete ${lead.first_name}`} onClick={()=>removeLead(lead)}>×</button></td></tr>)}</tbody></table>}
     </div>
     {selectedHistory && <div className="panel history-panel"><div className="panel-head"><div><p className="eyebrow">AUDIT TRAIL</p><h2>{selectedHistory.first_name} {selectedHistory.last_name}</h2></div><button className="filter" onClick={()=>setSelectedHistory(null)}>Close ×</button></div>{history.length ? history.map(item=><div className="history-item" key={item.id}><b>{item.summary}</b><small>{item.action} · {new Date(item.created_at).toLocaleString()}</small></div>) : <p className="muted">No activity recorded yet.</p>}</div>}
     <p className="demo-note">Workspace-scoped live records · Ownership and changes are recorded in the activity history.</p>
@@ -240,21 +251,24 @@ function PipelinePage({ workspaceId }) {
   const [deals, setDeals] = useState([]);
   const [leads, setLeads] = useState([]);
   const [members, setMembers] = useState([]);
+  const [companies, setCompanies] = useState([]);
+  const [contacts, setContacts] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [form, setForm] = useState({ title: "", amount: "", currency: "USD", stage_id: "", lead_id: "", owner_user_id: "", expected_close_date: "", notes: "" });
+  const [form, setForm] = useState({ title: "", amount: "", currency: "USD", stage_id: "", lead_id: "", company_id: "", contact_id: "", owner_user_id: "", expected_close_date: "", notes: "" });
 
   async function load() {
     setError("");
     try {
-      const [s,d,l,m] = await Promise.all([
+      const [s,d,l,m,c,ct] = await Promise.all([
         apiFetch("/api/v1/pipeline/stages"), apiFetch("/api/v1/deals"),
-        apiFetch("/api/v1/leads?limit=100"), apiFetch(`/api/v1/workspaces/${workspaceId}/members`)
+        apiFetch("/api/v1/leads?limit=100"), apiFetch(`/api/v1/workspaces/${workspaceId}/members`),
+        apiFetch("/api/v1/companies?limit=250"), apiFetch("/api/v1/contacts?limit=250")
       ]);
-      for (const response of [s,d,l,m]) if (!response.ok) await responseError(response,"Unable to load pipeline.");
-      const [stageData,dealData,leadData,memberData] = await Promise.all([s.json(),d.json(),l.json(),m.json()]);
-      setStages(stageData); setDeals(dealData); setLeads(leadData); setMembers(memberData);
+      for (const response of [s,d,l,m,c,ct]) if (!response.ok) await responseError(response,"Unable to load pipeline.");
+      const [stageData,dealData,leadData,memberData,companyData,contactData] = await Promise.all([s.json(),d.json(),l.json(),m.json(),c.json(),ct.json()]);
+      setStages(stageData); setDeals(dealData); setLeads(leadData); setMembers(memberData); setCompanies(companyData); setContacts(contactData);
       setForm(current=>({...current,stage_id:current.stage_id || stageData[0]?.id || ""}));
     } catch(err) { setError(err.message); }
   }
@@ -263,11 +277,11 @@ function PipelinePage({ workspaceId }) {
     event.preventDefault(); setBusy(true); setError("");
     try {
       const payload = {...form, amount: form.amount || "0", stage_id: form.stage_id,
-        lead_id: form.lead_id || null, owner_user_id: form.owner_user_id || null,
+        lead_id: form.lead_id || null, company_id: form.company_id || null, contact_id: form.contact_id || null, owner_user_id: form.owner_user_id || null,
         expected_close_date: form.expected_close_date || null};
       const response = await apiFetch("/api/v1/deals",{method:"POST",body:JSON.stringify(payload)});
       if(!response.ok) await responseError(response,"Unable to create deal.");
-      setShowForm(false); setForm({...form,title:"",amount:"",lead_id:"",owner_user_id:"",expected_close_date:"",notes:""}); await load();
+      setShowForm(false); setForm({...form,title:"",amount:"",lead_id:"",company_id:"",contact_id:"",owner_user_id:"",expected_close_date:"",notes:""}); await load();
     } catch(err){setError(err.message);}
     finally{setBusy(false);}
   }
@@ -292,14 +306,16 @@ function PipelinePage({ workspaceId }) {
       <label>Value<input required type="number" min="0" step="0.01" value={form.amount} onChange={e=>setForm({...form,amount:e.target.value})} placeholder="15000"/></label>
       <label>Currency<select value={form.currency} onChange={e=>setForm({...form,currency:e.target.value})}><option>USD</option><option>EUR</option><option>GBP</option><option>CAD</option><option>COP</option></select></label>
       <label>Stage<select required value={form.stage_id} onChange={e=>setForm({...form,stage_id:e.target.value})}>{stages.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-      <label>Related lead<select value={form.lead_id} onChange={e=>setForm({...form,lead_id:e.target.value})}><option value="">No linked lead</option>{leads.map(l=><option key={l.id} value={l.id}>{l.first_name} {l.last_name}</option>)}</select></label>
+      <label>Related lead<select value={form.lead_id} onChange={e=>{const lead=leads.find(l=>l.id===e.target.value);setForm({...form,lead_id:e.target.value,company_id:lead?(lead.company_id||""):form.company_id,contact_id:lead?(lead.contact_id||""):form.contact_id});}}><option value="">No linked lead</option>{leads.map(l=><option key={l.id} value={l.id}>{l.first_name} {l.last_name}</option>)}</select></label>
+      <label>Company record<select value={form.company_id} onChange={e=>setForm({...form,company_id:e.target.value,contact_id:contacts.some(c=>c.id===form.contact_id&&c.company_id!==e.target.value)?"":form.contact_id})}><option value="">No linked company</option>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+      <label>Contact record<select value={form.contact_id} onChange={e=>{const contact=contacts.find(c=>c.id===e.target.value);setForm({...form,contact_id:e.target.value,company_id:contact?.company_id||form.company_id});}}><option value="">No linked contact</option>{contacts.filter(c=>!form.company_id||c.company_id===form.company_id).map(c=><option key={c.id} value={c.id}>{c.first_name} {c.last_name} · {c.email}</option>)}</select></label>
       <label>Owner<select value={form.owner_user_id} onChange={e=>setForm({...form,owner_user_id:e.target.value})}><option value="">Unassigned</option>{members.map(m=><option key={m.user.id} value={m.user.id}>{m.user.full_name}</option>)}</select></label>
       <label>Expected close<input type="date" value={form.expected_close_date} onChange={e=>setForm({...form,expected_close_date:e.target.value})}/></label>
       <label className="lead-notes">Notes<textarea maxLength="5000" value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})}/></label>
     </div><div className="form-actions"><button type="button" className="filter" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary" disabled={busy}>{busy?"Saving...":"Create deal"}</button></div></form>}
     {error&&<div className="leads-error">{error}</div>}
     <div className="kanban">{stages.map(stage=><section className="kanban-column" key={stage.id}><div className="kanban-head"><span>{stage.name}</span><b>{deals.filter(d=>d.stage_id===stage.id).length}</b></div><small className="stage-probability">{stage.probability}% probability</small>
-      {deals.filter(d=>d.stage_id===stage.id).map(deal=><article className="deal-card panel" key={deal.id}><div className="deal-card-head"><strong>{deal.title}</strong><button className="delete-lead" onClick={()=>removeDeal(deal)}>×</button></div><b className="deal-amount">{Number(deal.amount).toLocaleString("en-US",{style:"currency",currency:deal.currency,maximumFractionDigits:0})}</b><small>{deal.expected_close_date?new Date(deal.expected_close_date+"T00:00:00").toLocaleDateString():"No close date"}</small><select aria-label={`Move ${deal.title} to stage`} value={deal.stage_id} onChange={e=>moveDeal(deal,e.target.value)}>{stages.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></article>)}
+      {deals.filter(d=>d.stage_id===stage.id).map(deal=><article className="deal-card panel" key={deal.id}><div className="deal-card-head"><strong>{deal.title}</strong><button className="delete-lead" onClick={()=>removeDeal(deal)}>×</button></div><b className="deal-amount">{Number(deal.amount).toLocaleString("en-US",{style:"currency",currency:deal.currency,maximumFractionDigits:0})}</b><small>{companies.find(c=>c.id===deal.company_id)?.name || (deal.expected_close_date?new Date(deal.expected_close_date+"T00:00:00").toLocaleDateString():"No company linked")}</small><select aria-label={`Move ${deal.title} to stage`} value={deal.stage_id} onChange={e=>moveDeal(deal,e.target.value)}>{stages.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></article>)}
       {deals.filter(d=>d.stage_id===stage.id).length===0&&<p className="empty-stage">No opportunities yet</p>}
     </section>)}</div>
   </section>;
