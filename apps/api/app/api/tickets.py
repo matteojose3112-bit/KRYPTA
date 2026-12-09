@@ -41,6 +41,8 @@ class TicketUpdate(BaseModel):
     status: TicketStatus | None = None
     priority: TicketPriority | None = None
     assigned_to_user_id: uuid.UUID | None = None
+    company_id: uuid.UUID | None = None
+    contact_id: uuid.UUID | None = None
 
 class CommentCreate(BaseModel):
     body: str = Field(min_length=1, max_length=5000)
@@ -133,6 +135,9 @@ def update_ticket(ticket_id: uuid.UUID, payload: TicketUpdate, user: User = Depe
     ticket = _ticket(db, membership.workspace_id, ticket_id)
     changes = payload.model_dump(exclude_unset=True)
     if "assigned_to_user_id" in changes: _member(db, membership.workspace_id, changes["assigned_to_user_id"])
+    if "company_id" in changes or "contact_id" in changes:
+        company_id, contact_id = _validate_customer_links(db, membership.workspace_id, changes.get("company_id", ticket.company_id), changes.get("contact_id", ticket.contact_id))
+        changes["company_id"], changes["contact_id"] = company_id, contact_id
     if "company_id" in changes or "contact_id" in changes:
         company_id, contact_id = _validate_customer_links(db, membership.workspace_id, changes.get("company_id", ticket.company_id), changes.get("contact_id", ticket.contact_id))
         changes["company_id"], changes["contact_id"] = company_id, contact_id
