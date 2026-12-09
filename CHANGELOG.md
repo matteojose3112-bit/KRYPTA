@@ -5,6 +5,11 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 ## [Unreleased]
 
 ### Added
+- Workspace-scoped quotes and proposals with customer details, optional lead association, unique quote numbers and validity dates.
+- Decimal-safe quote line items with server-calculated totals and one currency per quote.
+- Draft quote editing, sent/approved/rejected/expired states, decision endpoint and workspace activity audit events.
+- Quotes workspace UI with quote creation, line-item editor, totals preview, search, status filtering and proposal decision controls.
+- Alembic migration and API tests for quote calculations, validation, lifecycle and workspace isolation.
 - Workspace-scoped customer support tickets with priority, status, customer details, lead linking and member assignment.
 - Ticket comments and audit events integrated into the shared workspace activity feed.
 - Support desk UI with real ticket data, search, status filters, assignment, priority controls and request notes.
@@ -63,6 +68,7 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 - API tests for auth, roles, workspace isolation, lead history and deal lifecycle.
 
 ### Changed
+- Added the Quotes & proposals destination to workspace navigation with API and responsive workspace UI.
 - Added the Analytics destination to workspace navigation and documented the new analytics endpoint and metric semantics.
 - Replaced the illustrative dashboard with workspace-scoped live CRM metrics and date filters.
 - Updated README, architecture and roadmap to reflect the delivered dashboard and authentication/security foundation.
