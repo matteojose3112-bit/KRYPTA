@@ -9,6 +9,8 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.deps.auth import get_current_membership, get_current_user, require_roles
 from app.models.activity import Activity
+from app.models.company import Company
+from app.models.contact import Contact
 from app.models.lead import Lead
 from app.models.membership import Membership
 from app.models.quote import Quote, QuoteLineItem
@@ -32,6 +34,8 @@ class QuoteCreate(BaseModel):
     customer_name: str | None = Field(default=None, max_length=160)
     customer_email: str | None = Field(default=None, max_length=254)
     lead_id: uuid.UUID | None = None
+    company_id: uuid.UUID | None = None
+    contact_id: uuid.UUID | None = None
     valid_until: date | None = None
     notes: str | None = Field(default=None, max_length=10000)
     items: list[LineItemInput] = Field(min_length=1, max_length=100)
@@ -68,6 +72,8 @@ class QuoteRead(BaseModel):
     id: uuid.UUID
     workspace_id: uuid.UUID
     lead_id: uuid.UUID | None
+    company_id: uuid.UUID | None
+    contact_id: uuid.UUID | None
     created_by_user_id: uuid.UUID | None
     quote_number: str
     title: str
@@ -100,11 +106,20 @@ def _expire_if_needed(db: Session, quote: Quote) -> None:
 
 def _read(db: Session, quote: Quote) -> dict:
     items = list(db.scalars(select(QuoteLineItem).where(QuoteLineItem.quote_id == quote.id, QuoteLineItem.workspace_id == quote.workspace_id).order_by(QuoteLineItem.position, QuoteLineItem.id)).all())
-    return {**{key: getattr(quote, key) for key in ("id","workspace_id","lead_id","created_by_user_id","quote_number","title","customer_name","customer_email","currency","status","valid_until","notes","subtotal","total","created_at","updated_at")}, "items": items}
+    return {**{key: getattr(quote, key) for key in ("id","workspace_id","lead_id","company_id","contact_id","created_by_user_id","quote_number","title","customer_name","customer_email","currency","status","valid_until","notes","subtotal","total","created_at","updated_at")}, "items": items}
 
 def _validate_lead(db: Session, workspace_id: uuid.UUID, lead_id: uuid.UUID | None) -> None:
     if lead_id and db.scalar(select(Lead.id).where(Lead.id == lead_id, Lead.workspace_id == workspace_id)) is None:
         raise HTTPException(status_code=422, detail="Linked lead must belong to this workspace")
+
+def _validate_customer_links(db: Session, workspace_id: uuid.UUID, company_id: uuid.UUID | None, contact_id: uuid.UUID | None):
+    company = db.scalar(select(Company).where(Company.id == company_id, Company.workspace_id == workspace_id)) if company_id else None
+    contact = db.scalar(select(Contact).where(Contact.id == contact_id, Contact.workspace_id == workspace_id)) if contact_id else None
+    if company_id and company is None: raise HTTPException(status_code=422, detail="Linked company must belong to this workspace")
+    if contact_id and contact is None: raise HTTPException(status_code=422, detail="Linked contact must belong to this workspace")
+    if contact and company_id and contact.company_id != company_id: raise HTTPException(status_code=422, detail="Contact must belong to the selected company")
+    if contact and not company_id: company_id = contact.company_id
+    return company_id, contact_id
 
 def _replace_items(db: Session, quote: Quote, items: list[LineItemInput]) -> None:
     db.query(QuoteLineItem).filter(QuoteLineItem.quote_id == quote.id, QuoteLineItem.workspace_id == quote.workspace_id).delete(synchronize_session=False)
@@ -134,9 +149,10 @@ def list_quotes(status_filter: QuoteStatus | None = Query(default=None, alias="s
 @router.post("", response_model=QuoteRead, status_code=status.HTTP_201_CREATED)
 def create_quote(payload: QuoteCreate, user: User = Depends(get_current_user), membership: Membership = Depends(require_roles("owner","admin","member")), db: Session = Depends(get_db)):
     _validate_lead(db, membership.workspace_id, payload.lead_id)
+    company_id, contact_id = _validate_customer_links(db, membership.workspace_id, payload.company_id, payload.contact_id)
     if payload.valid_until and payload.valid_until < date.today():
         raise HTTPException(status_code=422, detail="Validity date cannot be in the past")
-    quote = Quote(workspace_id=membership.workspace_id, created_by_user_id=user.id, quote_number=f"Q-{uuid.uuid4().hex[:10].upper()}", title=payload.title, currency=payload.currency, customer_name=payload.customer_name, customer_email=payload.customer_email, lead_id=payload.lead_id, valid_until=payload.valid_until, notes=payload.notes)
+    quote = Quote(workspace_id=membership.workspace_id, created_by_user_id=user.id, quote_number=f"Q-{uuid.uuid4().hex[:10].upper()}", title=payload.title, currency=payload.currency, customer_name=payload.customer_name, customer_email=payload.customer_email, lead_id=payload.lead_id, company_id=company_id, contact_id=contact_id, valid_until=payload.valid_until, notes=payload.notes)
     db.add(quote); db.flush()
     _replace_items(db, quote, payload.items)
     db.add(Activity(workspace_id=membership.workspace_id, actor_user_id=user.id, entity_type="quote", entity_id=quote.id, action="created", summary=f"Created quote {quote.quote_number}: {quote.title}"))
@@ -158,6 +174,9 @@ def update_quote(quote_id: uuid.UUID, payload: QuoteUpdate, user: User = Depends
     next_status = changes.pop("status", None)
     items = changes.pop("items", None)
     if "lead_id" in changes: _validate_lead(db, membership.workspace_id, changes["lead_id"])
+    if "company_id" in changes or "contact_id" in changes:
+        company_id, contact_id = _validate_customer_links(db, membership.workspace_id, changes.get("company_id", quote.company_id), changes.get("contact_id", quote.contact_id))
+        changes["company_id"], changes["contact_id"] = company_id, contact_id
     if changes.get("valid_until") and changes["valid_until"] < date.today():
         raise HTTPException(status_code=422, detail="Validity date cannot be in the past")
     for key, value in changes.items(): setattr(quote, key, value)

@@ -8,6 +8,8 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.deps.auth import get_current_membership, get_current_user, require_roles
 from app.models.activity import Activity
+from app.models.company import Company
+from app.models.contact import Contact
 from app.models.lead import Lead
 from app.models.membership import Membership
 from app.models.ticket import Ticket, TicketComment
@@ -23,6 +25,8 @@ class TicketCreate(BaseModel):
     customer_name: str | None = Field(default=None, max_length=160)
     customer_email: str | None = Field(default=None, max_length=254)
     lead_id: uuid.UUID | None = None
+    company_id: uuid.UUID | None = None
+    contact_id: uuid.UUID | None = None
     assigned_to_user_id: uuid.UUID | None = None
     @field_validator("subject", "description", mode="before")
     @classmethod
@@ -57,6 +61,8 @@ class TicketRead(BaseModel):
     id: uuid.UUID
     workspace_id: uuid.UUID
     lead_id: uuid.UUID | None
+    company_id: uuid.UUID | None
+    contact_id: uuid.UUID | None
     created_by_user_id: uuid.UUID | None
     assigned_to_user_id: uuid.UUID | None
     subject: str
@@ -73,6 +79,15 @@ router = APIRouter(prefix="/tickets", tags=["customer operations"])
 def _member(db: Session, workspace_id: uuid.UUID, user_id: uuid.UUID | None) -> None:
     if user_id and db.scalar(select(Membership.id).where(Membership.workspace_id == workspace_id, Membership.user_id == user_id)) is None:
         raise HTTPException(status_code=422, detail="Assigned user must belong to this workspace")
+
+def _validate_customer_links(db: Session, workspace_id: uuid.UUID, company_id: uuid.UUID | None, contact_id: uuid.UUID | None):
+    company = db.scalar(select(Company).where(Company.id == company_id, Company.workspace_id == workspace_id)) if company_id else None
+    contact = db.scalar(select(Contact).where(Contact.id == contact_id, Contact.workspace_id == workspace_id)) if contact_id else None
+    if company_id and company is None: raise HTTPException(status_code=422, detail="Linked company must belong to this workspace")
+    if contact_id and contact is None: raise HTTPException(status_code=422, detail="Linked contact must belong to this workspace")
+    if contact and company_id and contact.company_id != company_id: raise HTTPException(status_code=422, detail="Contact must belong to the selected company")
+    if contact and not company_id: company_id = contact.company_id
+    return company_id, contact_id
 
 def _ticket(db: Session, workspace_id: uuid.UUID, ticket_id: uuid.UUID) -> Ticket:
     item = db.scalar(select(Ticket).where(Ticket.id == ticket_id, Ticket.workspace_id == workspace_id))
@@ -100,7 +115,9 @@ def create_ticket(payload: TicketCreate, user: User = Depends(get_current_user),
     _member(db, membership.workspace_id, payload.assigned_to_user_id)
     if payload.lead_id and db.scalar(select(Lead.id).where(Lead.id == payload.lead_id, Lead.workspace_id == membership.workspace_id)) is None:
         raise HTTPException(status_code=422, detail="Linked lead must belong to this workspace")
-    ticket = Ticket(**payload.model_dump(), workspace_id=membership.workspace_id, created_by_user_id=user.id)
+    data = payload.model_dump()
+    data["company_id"], data["contact_id"] = _validate_customer_links(db, membership.workspace_id, data.get("company_id"), data.get("contact_id"))
+    ticket = Ticket(**data, workspace_id=membership.workspace_id, created_by_user_id=user.id)
     db.add(ticket); db.flush()
     db.add(Activity(workspace_id=membership.workspace_id, actor_user_id=user.id, entity_type="ticket", entity_id=ticket.id, action="created", summary=f"Created support ticket: {ticket.subject}"))
     db.commit(); db.refresh(ticket)
@@ -116,6 +133,9 @@ def update_ticket(ticket_id: uuid.UUID, payload: TicketUpdate, user: User = Depe
     ticket = _ticket(db, membership.workspace_id, ticket_id)
     changes = payload.model_dump(exclude_unset=True)
     if "assigned_to_user_id" in changes: _member(db, membership.workspace_id, changes["assigned_to_user_id"])
+    if "company_id" in changes or "contact_id" in changes:
+        company_id, contact_id = _validate_customer_links(db, membership.workspace_id, changes.get("company_id", ticket.company_id), changes.get("contact_id", ticket.contact_id))
+        changes["company_id"], changes["contact_id"] = company_id, contact_id
     before = {key: str(getattr(ticket, key)) if getattr(ticket, key) is not None else None for key in changes}
     for key, value in changes.items(): setattr(ticket, key, value)
     if changes:
