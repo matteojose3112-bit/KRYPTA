@@ -56,7 +56,7 @@ export default function QuotesPage({ workspaceId }) {
       const params = new URLSearchParams();
       if (status !== "all") params.set("status", status);
       if (search.trim()) params.set("search", search.trim());
-      const [rows, leadRows] = await Promise.all([request(`/api/v1/quotes?${params}`), request("/api/v1/leads?limit=200")]);
+      const [rows, leadRows] = await Promise.all([request(`/api/v1/quotes?${params}`), request("/api/v1/leads?limit=100")]);
       setQuotes(rows); setLeads(leadRows);
       if (selected && rows.some(q => q.id === selected)) {
         const current = await request(`/api/v1/quotes/${selected}`);
