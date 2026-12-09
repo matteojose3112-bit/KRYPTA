@@ -19,6 +19,7 @@ KRYPTA is an integrated business operations and revenue automation platform. It 
 - Multiple workspaces per user with workspace switching.
 - Workspace memberships and owner, admin, member, and viewer roles.
 - Workspace-scoped lead CRUD, search, filtering and assignment.
+- First-class workspace-scoped company and contact records with searchable CRUD, company association, duplicate protection and audit history.
 - Customer support desk with workspace-scoped tickets, customer details, lead linking, priority, status, member assignment and internal notes.
 - Unified customer timeline combining lead/deal/quote/ticket/campaign activity, internal ticket notes and outbound Gmail send metadata using explicit lead links and exact email matching.
 - Campaign management with channel/UTM metadata, budget and spend tracking, lead-level campaign association, and deal revenue attribution through linked leads.

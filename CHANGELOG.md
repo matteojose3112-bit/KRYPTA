@@ -5,6 +5,8 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 ## [Unreleased]
 
 ### Added
+- Workspace-scoped company and contact management with company profiles, searchable contact records, company association, case-insensitive duplicate protection, audit events and tenant-isolation tests.
+- Alembic migration for companies and contacts, plus a responsive Companies & Contacts workspace screen.
 - Workspace-scoped unified customer timeline API joining lead, deal, quote, ticket and linked campaign audit events, ticket notes, and outbound Gmail send metadata.
 - Exact normalized lead-email matching for Gmail history; message bodies are not exposed or stored.
 - API tests for linked timeline records, email isolation and unknown customer handling.
