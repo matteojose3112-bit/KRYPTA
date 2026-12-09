@@ -6,10 +6,11 @@ import AnalyticsPage from "./AnalyticsPage.jsx";
 import CustomerOpsPage from "./CustomerOpsPage.jsx";
 import QuotesPage from "./QuotesPage.jsx";
 import CampaignsPage from "./CampaignsPage.jsx";
+import CustomerTimelinePage from "./CustomerTimelinePage.jsx";
 
 const groups = [
   { title: "WORKSPACE", items: [["Overview","◫"],["Leads","⌁"],["Sales pipeline","⇢"],["Team & access","◎"],["Account security","⛨"]] },
-  { title: "OPERATIONS", items: [["Gmail","✉"],["Inbox & follow-ups","↗"],["Support","◌"],["Quotes","▤"],["Campaigns","◈"]] },
+  { title: "OPERATIONS", items: [["Gmail","✉"],["Inbox & follow-ups","↗"],["Support","◌"],["Quotes","▤"],["Campaigns","◈"],["Customer timeline","◷"]] },
   { title: "INTELLIGENCE", items: [["Analytics","⌁"],["Reports","▥"],["Automations","ϟ"],["Integrations","⛓"]] }
 ];
 
@@ -526,7 +527,7 @@ export default function App() {
     <main className="main">
       <header className="topbar"><div className="crumb">Workspace <span>/</span> <b>{active}</b></div><div className="top-actions"><select className="workspace-switch" aria-label="Switch workspace" value={workspaceId} onChange={e=>changeWorkspace(e.target.value)}>{workspaces.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select><span className={"api-status "+api}><i/>{api==="connected"?"API connected":api==="checking"?"Checking API":"API offline"}</span><button className="filter" onClick={logout}>Sign out</button></div></header>
       <div className="page">
-        {active==="Campaigns"?<CampaignsPage workspaceId={workspaceId}/>:active==="Quotes"?<QuotesPage workspaceId={workspaceId}/>:active==="Support"?<CustomerOpsPage workspaceId={workspaceId}/>:active==="Analytics"?<AnalyticsPage workspaceId={workspaceId}/>:active==="Gmail"?<GmailPage workspaceId={workspaceId} role={workspace?.role}/>:active==="Leads"?<LeadsPage workspaceId={workspaceId}/>:active==="Sales pipeline"?<PipelinePage workspaceId={workspaceId}/>:active==="Team & access"?<TeamPage workspace={workspace} onWorkspaceCreated={createWorkspace} user={user}/>:active==="Integrations"?<HubSpotPage workspaceId={workspaceId} role={workspace?.role}/>:active==="Account security"?<SecurityPage onLogout={logout}/>:active==="Automations"?<AutomationsPage workspaceId={workspaceId} role={workspace?.role}/>:<DashboardPage workspaceId={workspaceId} onNavigate={setActive}/> }
+        {active==="Customer timeline"?<CustomerTimelinePage workspaceId={workspaceId}/>:active==="Campaigns"?<CampaignsPage workspaceId={workspaceId}/>:active==="Quotes"?<QuotesPage workspaceId={workspaceId}/>:active==="Support"?<CustomerOpsPage workspaceId={workspaceId}/>:active==="Analytics"?<AnalyticsPage workspaceId={workspaceId}/>:active==="Gmail"?<GmailPage workspaceId={workspaceId} role={workspace?.role}/>:active==="Leads"?<LeadsPage workspaceId={workspaceId}/>:active==="Sales pipeline"?<PipelinePage workspaceId={workspaceId}/>:active==="Team & access"?<TeamPage workspace={workspace} onWorkspaceCreated={createWorkspace} user={user}/>:active==="Integrations"?<HubSpotPage workspaceId={workspaceId} role={workspace?.role}/>:active==="Account security"?<SecurityPage onLogout={logout}/>:active==="Automations"?<AutomationsPage workspaceId={workspaceId} role={workspace?.role}/>:<DashboardPage workspaceId={workspaceId} onNavigate={setActive}/> }
       </div>
     </main>
   </div>;
