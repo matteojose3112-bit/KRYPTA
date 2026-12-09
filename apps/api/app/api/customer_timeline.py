@@ -1,12 +1,13 @@
 import uuid
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.deps.auth import get_current_membership
 from app.models.activity import Activity
+from app.models.campaign import Campaign
 from app.models.deal import Deal
 from app.models.gmail_send import GmailSend
 from app.models.lead import Lead
@@ -63,6 +64,11 @@ def customer_timeline(
         entity_filters.append((Activity.entity_type == "ticket") & Activity.entity_id.in_([x.id for x in tickets]))
     if quotes:
         entity_filters.append((Activity.entity_type == "quote") & Activity.entity_id.in_([x.id for x in quotes]))
+    campaign = db.scalar(select(Campaign).where(
+        Campaign.id == lead.campaign_id, Campaign.workspace_id == workspace_id
+    )) if lead.campaign_id else None
+    if campaign:
+        entity_filters.append((Activity.entity_type == "campaign") & (Activity.entity_id == campaign.id))
 
     events = []
     activities = db.scalars(select(Activity).where(
@@ -89,7 +95,7 @@ def customer_timeline(
     # Email is joined only by exact normalized recipient address; message bodies are never stored.
     sends = db.scalars(select(GmailSend).where(
         GmailSend.workspace_id == workspace_id,
-        GmailSend.recipient == lead.email,
+        func.lower(GmailSend.recipient) == lead.email.lower(),
     ).order_by(GmailSend.created_at.desc()).limit(limit)).all()
     for sent in sends:
         events.append(_item(
@@ -111,6 +117,7 @@ def customer_timeline(
             "deals": len(deals),
             "tickets": len(tickets),
             "quotes": len(quotes),
+            "campaigns": 1 if campaign else 0,
             "emails": len(sends),
         },
         "items": events[:limit],
