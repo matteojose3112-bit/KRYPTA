@@ -77,3 +77,20 @@ def test_sent_quote_expires_automatically_on_read(client):
         db.commit()
     expired = client.get(f"/api/v1/quotes/{quote['id']}")
     assert expired.status_code == 200 and expired.json()["status"] == "expired"
+
+def test_quote_links_workspace_lead_and_rounds_money(client):
+    lead_response = client.post("/api/v1/leads", json={
+        "first_name": "Morgan", "last_name": "Reed", "email": "morgan@example.com",
+        "company": "Northstar"
+    })
+    assert lead_response.status_code == 201, lead_response.text
+    lead_id = lead_response.json()["id"]
+    quote_response = client.post("/api/v1/quotes", json={
+        "title": "Consulting proposal", "currency": "USD", "lead_id": lead_id,
+        "items": [{"description": "Advisory", "quantity": "1", "unit_price": "1.005"}]
+    })
+    assert quote_response.status_code == 201, quote_response.text
+    quote = quote_response.json()
+    assert quote["lead_id"] == lead_id
+    assert Decimal(quote["items"][0]["unit_price"]) == Decimal("1.01")
+    assert Decimal(quote["total"]) == Decimal("1.01")
