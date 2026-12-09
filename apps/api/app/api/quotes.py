@@ -123,12 +123,12 @@ def _replace_items(db: Session, quote: Quote, items: list[LineItemInput]) -> Non
 @router.get("", response_model=list[QuoteRead])
 def list_quotes(status_filter: QuoteStatus | None = Query(default=None, alias="status"), search: str | None = Query(default=None, max_length=160), limit: int = Query(default=100, ge=1, le=200), membership: Membership = Depends(get_current_membership), db: Session = Depends(get_db)):
     query = select(Quote).where(Quote.workspace_id == membership.workspace_id).order_by(Quote.updated_at.desc()).limit(limit)
-    if status_filter: query = query.where(Quote.status == status_filter)
     if search:
         term = f"%{search.strip()}%"
         query = query.where(Quote.title.ilike(term) | Quote.quote_number.ilike(term) | Quote.customer_name.ilike(term) | Quote.customer_email.ilike(term))
     quotes = list(db.scalars(query).all())
     for quote in quotes: _expire_if_needed(db, quote)
+    if status_filter: quotes = [quote for quote in quotes if quote.status == status_filter]
     return [_read(db, quote) for quote in quotes]
 
 @router.post("", response_model=QuoteRead, status_code=status.HTTP_201_CREATED)
