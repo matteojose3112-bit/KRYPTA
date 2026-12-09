@@ -24,6 +24,8 @@ const blankItem = () => ({ description: "", quantity: "1", unit_price: "0.00" })
 
 export default function QuotesPage({ workspaceId }) {
   const [quotes, setQuotes] = useState([]);
+  const [leads, setLeads] = useState([]);
+  const [editId, setEditId] = useState("");
   const [selected, setSelected] = useState("");
   const [detail, setDetail] = useState(null);
   const [search, setSearch] = useState("");
@@ -32,7 +34,7 @@ export default function QuotesPage({ workspaceId }) {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [form, setForm] = useState({ title: "", currency: "USD", customer_name: "", customer_email: "", valid_until: "", notes: "", items: [blankItem()] });
+  const [form, setForm] = useState({ title: "", currency: "USD", customer_name: "", customer_email: "", lead_id: "", valid_until: "", notes: "", items: [blankItem()] });
 
   async function load() {
     setLoading(true); setError("");
@@ -40,8 +42,8 @@ export default function QuotesPage({ workspaceId }) {
       const params = new URLSearchParams();
       if (status !== "all") params.set("status", status);
       if (search.trim()) params.set("search", search.trim());
-      const rows = await request(`/api/v1/quotes?${params}`);
-      setQuotes(rows);
+      const [rows, leadRows] = await Promise.all([request(`/api/v1/quotes?${params}`), request("/api/v1/leads?limit=200")]);
+      setQuotes(rows); setLeads(leadRows);
       if (selected && rows.some(q => q.id === selected)) {
         const current = await request(`/api/v1/quotes/${selected}`);
         setDetail(current);
@@ -65,10 +67,10 @@ export default function QuotesPage({ workspaceId }) {
   async function create(event) {
     event.preventDefault(); setBusy(true); setError("");
     try {
-      const payload = { ...form, valid_until: form.valid_until || null, items: form.items.map(item => ({ ...item, quantity: Number(item.quantity), unit_price: Number(item.unit_price) })) };
-      const created = await request("/api/v1/quotes", { method: "POST", body: JSON.stringify(payload) });
-      setForm({ title: "", currency: "USD", customer_name: "", customer_email: "", valid_until: "", notes: "", items: [blankItem()] });
-      setShowForm(false); await load(); await selectQuote(created.id);
+      const payload = { ...form, lead_id: form.lead_id || null, valid_until: form.valid_until || null, items: form.items.map(item => ({ ...item, quantity: Number(item.quantity), unit_price: Number(item.unit_price) })) };
+      const saved = editId ? await request(`/api/v1/quotes/${editId}`, { method: "PATCH", body: JSON.stringify(payload) }) : await request("/api/v1/quotes", { method: "POST", body: JSON.stringify(payload) });
+      setEditId(""); setForm({ title: "", currency: "USD", customer_name: "", customer_email: "", lead_id: "", valid_until: "", notes: "", items: [blankItem()] });
+      setShowForm(false); await load(); await selectQuote(saved.id);
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
@@ -89,12 +91,13 @@ export default function QuotesPage({ workspaceId }) {
     {error && <div className="leads-error" role="alert">{error}<button className="text-link" onClick={() => setError("")}>Dismiss</button></div>}
     <div className="quote-summary">{statuses.slice(0,4).map(s => <article className="panel" key={s}><small>{s.toUpperCase()}</small><strong>{counts[s] || 0}</strong></article>)}</div>
     {showForm && <form className="panel quote-form" onSubmit={create}>
-      <div className="panel-head"><div><p className="eyebrow">NEW PROPOSAL</p><h2>Quote details</h2></div><button type="button" className="filter" onClick={() => setShowForm(false)}>Close ×</button></div>
+      <div className="panel-head"><div><p className="eyebrow">NEW PROPOSAL</p><h2>Quote details</h2></div><button type="button" className="filter" onClick={() => setShowForm(false); setEditId("")}>Close ×</button></div>
       <div className="quote-form-grid">
         <label>Proposal title<input required minLength="3" maxLength="180" value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="Website redesign"/></label>
         <label>Currency<select value={form.currency} onChange={e=>setForm({...form,currency:e.target.value})}>{["USD","EUR","GBP","COP","CAD","AUD","MXN","BRL"].map(c=><option key={c}>{c}</option>)}</select></label>
         <label>Customer name<input maxLength="160" value={form.customer_name} onChange={e=>setForm({...form,customer_name:e.target.value})} placeholder="Customer or company"/></label>
         <label>Customer email<input type="email" maxLength="254" value={form.customer_email} onChange={e=>setForm({...form,customer_email:e.target.value})} placeholder="buyer@company.com"/></label>
+        <label>Link lead<select value={form.lead_id} onChange={e=>setForm({...form,lead_id:e.target.value})}><option value="">No linked lead</option>{leads.map(lead=><option key={lead.id} value={lead.id}>{lead.first_name} {lead.last_name} · {lead.email}</option>)}</select></label>
         <label>Valid until<input type="date" min={new Date().toISOString().slice(0,10)} value={form.valid_until} onChange={e=>setForm({...form,valid_until:e.target.value})}/></label>
         <label className="quote-notes">Notes<textarea maxLength="10000" value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})} placeholder="Scope, terms, assumptions…"/></label>
       </div>
@@ -107,7 +110,7 @@ export default function QuotesPage({ workspaceId }) {
         <button type="button" className="delete-lead" aria-label="Remove line item" disabled={form.items.length===1} onClick={()=>setForm(f=>({...f,items:f.items.filter((_,i)=>i!==index)}))}>×</button>
       </div>)}
       <div className="quote-total-preview"><span>Estimated total</span><strong>{money(previewTotal,form.currency)}</strong></div>
-      <div className="form-actions"><button type="button" className="filter" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary" disabled={busy}>{busy?"Saving…":"Save draft quote"}</button></div>
+      <div className="form-actions"><button type="button" className="filter" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary" disabled={busy}>{busy?"Saving…":editId?"Save draft changes":"Save draft quote"}</button></div>
     </form>}
     <div className="quote-workspace">
       <section className="panel quote-list"><div className="panel-head"><div><p className="eyebrow">PROPOSAL REGISTER</p><h2>Quotes</h2></div><button className="filter" onClick={load}>Refresh</button></div>
@@ -120,7 +123,7 @@ export default function QuotesPage({ workspaceId }) {
         <div className="quote-line-list">{detail.items.map(item=><div className="quote-line-read" key={item.id}><span><strong>{item.description}</strong><small>{item.quantity} × {money(item.unit_price,detail.currency)}</small></span><b>{money(item.line_total,detail.currency)}</b></div>)}</div>
         <div className="quote-totals"><div><span>Subtotal</span><strong>{money(detail.subtotal,detail.currency)}</strong></div><div><span>Total</span><strong>{money(detail.total,detail.currency)}</strong></div></div>
         {detail.notes&&<p className="quote-notes-read">{detail.notes}</p>}
-        {detail.status==="draft"&&<div className="quote-actions"><span className="muted">Drafts can be edited through the API until sent.</span><button className="primary" disabled={busy} onClick={()=>transition("sent")}>Mark as sent →</button></div>}
+        {detail.status==="draft"&&<div className="quote-actions"><button className="filter" disabled={busy} onClick={()=>{setEditId(detail.id);setForm({title:detail.title,currency:detail.currency,customer_name:detail.customer_name||"",customer_email:detail.customer_email||"",lead_id:detail.lead_id||"",valid_until:detail.valid_until||"",notes:detail.notes||"",items:detail.items.map(item=>({description:item.description,quantity:String(item.quantity),unit_price:String(item.unit_price)}))});setShowForm(true);window.scrollTo({top:0,behavior:"smooth"});}}>Edit draft</button><button className="primary" disabled={busy} onClick={()=>transition("sent")}>Mark as sent →</button></div>}
         {detail.status==="sent"&&<div className="quote-actions"><span className="muted">Record the customer's decision.</span><button className="filter" disabled={busy} onClick={()=>transition("rejected")}>Reject</button><button className="primary" disabled={busy} onClick={()=>transition("approved")}>Approve proposal</button></div>}
       </>:<div className="ticket-empty"><h2>Select a quote</h2><p className="muted">Choose a proposal to review its line items and status.</p></div>}</section>
     </div>
