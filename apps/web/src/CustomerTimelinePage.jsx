@@ -88,7 +88,7 @@ export default function CustomerTimelinePage({ workspaceId }) {
         </div>}
         {timeline && <div className="customer-history-counts">
           <span><b>{counts.activities || 0}</b> activity events</span><span><b>{counts.deals || 0}</b> deals</span>
-          <span><b>{counts.quotes || 0}</b> quotes</span><span><b>{counts.tickets || 0}</b> tickets</span>
+          <span><b>{counts.quotes || 0}</b> quotes</span><span><b>{counts.campaigns || 0}</b> campaigns</span><span><b>{counts.tickets || 0}</b> tickets</span>
           <span><b>{counts.emails || 0}</b> emails</span>
         </div>}
         {timelineLoading ? <div className="leads-state">Loading customer history…</div> :
