@@ -38,8 +38,8 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [x] Add workspace-scoped company and contact records with searchable CRUD, company association, duplicate protection and audit events.
 - [x] Link companies and contacts to leads and deals with workspace validation and customer timeline coverage.
 - [x] Extend company/contact links to support tickets and quotes with workspace-scoped validation.
-- [x] Add workspace-scoped company/contact duplicate candidates and owner/admin merge operations that preserve lead, deal, ticket, quote and contact relationships.\n- [x] Add review UI for duplicate candidates with explicit confirmation and preserved-history explanations.\n- [ ] Add richer merge previews and field-by-field conflict resolution.
-- [ ] Add lead deduplication rules and advanced source attribution.
+- [x] Add workspace-scoped company/contact duplicate candidates and owner/admin merge operations that preserve lead, deal, ticket, quote and contact relationships.\n- [x] Add review UI for duplicate candidates with explicit confirmation and preserved-history explanations.\n- [x] Add merge previews with linked-record counts, field inheritance decisions and blocking conflict checks.
+- [x] Add exact-email lead duplicate detection and owner/admin merges that preserve linked CRM records and activity history.\n- [ ] Expand lead matching with phone-based identity signals and configurable source attribution.
 - [x] Add HubSpot OAuth authorization with workspace-scoped encrypted token storage.
 - [x] Add automatic access-token refresh and connection status.
 - [x] Import HubSpot contacts and deals with remote-ID mapping, resumable pagination and sync history.

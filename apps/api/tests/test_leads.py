@@ -79,3 +79,38 @@ def test_leads_are_isolated_between_workspaces(client):
 
 def test_workspace_context_cannot_be_forged(client):
     assert client.get("/api/v1/leads", headers={"X-Workspace-ID": str(uuid.uuid4())}).status_code == 403
+
+
+def test_lead_duplicate_candidates_preview_and_merge_preserve_history(client):
+    source = client.post("/api/v1/leads", json=payload(first_name="Jordan", notes="Source context")).json()
+    target = client.post("/api/v1/leads", json=payload(first_name="J.", notes=None)).json()
+    # Add a linked deal and activity history to the source lead.
+    deal = client.post("/api/v1/deals", json={"title":"Renewal","amount":"1200","currency":"USD","lead_id":source["id"]})
+    assert deal.status_code == 201, deal.text
+    candidates = client.get("/api/v1/leads/duplicates").json()
+    assert any(x["source_id"] == source["id"] and x["target_id"] == target["id"] and x["confidence"] == 100 for x in candidates)
+    preview = client.get(f"/api/v1/leads/{source['id']}/merge-preview", params={"target_lead_id":target["id"]})
+    assert preview.status_code == 200 and preview.json()["counts"]["deals"] == 1
+    merged = client.post(f"/api/v1/leads/{source['id']}/merge", params={"target_lead_id":target["id"]})
+    assert merged.status_code == 200, merged.text
+    assert merged.json()["notes"] == "Source context"
+    assert client.get(f"/api/v1/leads/{source['id']}").status_code == 404
+    assert client.get(f"/api/v1/deals/{deal.json()['id']}").json()["lead_id"] == target["id"]
+    history = client.get(f"/api/v1/activity/leads/{target['id']}")
+    assert history.status_code == 200
+    assert any(item["summary"].startswith("Created lead") for item in history.json())
+
+
+def test_lead_merge_rejects_different_emails_and_link_conflicts(client):
+    source = client.post("/api/v1/leads", json=payload(email="same@example.com")).json()
+    target = client.post("/api/v1/leads", json=payload(email="different@example.com")).json()
+    assert client.post(f"/api/v1/leads/{source['id']}/merge", params={"target_lead_id":target["id"]}).status_code == 409
+    assert client.get(f"/api/v1/leads/{source['id']}/merge-preview", params={"target_lead_id":target["id"]}).status_code == 409
+
+
+def test_lead_merge_rejects_cross_workspace_and_self_merge(client):
+    source = client.post("/api/v1/leads", json=payload()).json()
+    assert client.post(f"/api/v1/leads/{source['id']}/merge", params={"target_lead_id":source["id"]}).status_code == 422
+    other = client.post("/api/v1/auth/register", json={"email":"lead-merge-other@example.com","full_name":"Other User","password":"Another-Strong-123","workspace_name":"Other Workspace"}).json()
+    headers = {"Authorization":f"Bearer {other['access_token']}","X-Workspace-ID":other["active_workspace_id"]}
+    assert client.post(f"/api/v1/leads/{source['id']}/merge", params={"target_lead_id":source["id"]},headers=headers).status_code == 404

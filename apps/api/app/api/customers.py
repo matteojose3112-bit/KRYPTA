@@ -53,6 +53,57 @@ def _merge_company(db: Session, workspace_id: uuid.UUID, source: Company, target
     db.delete(source)
     return target
 
+
+def _merge_counts(db: Session, workspace_id: uuid.UUID, model, field: str, record_id: uuid.UUID) -> dict:
+    counts = {}
+    for key, linked_model in (("leads", Lead), ("deals", Deal), ("tickets", Ticket), ("quotes", Quote)):
+        counts[key] = db.scalar(select(func.count()).select_from(linked_model).where(
+            linked_model.workspace_id == workspace_id, getattr(linked_model, field) == record_id)) or 0
+    if model is Company:
+        counts["contacts"] = db.scalar(select(func.count()).select_from(Contact).where(
+            Contact.workspace_id == workspace_id, Contact.company_id == record_id)) or 0
+    return counts
+
+
+def _merge_preview(source, target, fields, counts, conflicts=None):
+    rows = []
+    for field in fields:
+        left, right = getattr(source, field), getattr(target, field)
+        result = right if right not in (None, "") else left
+        rows.append({"field": field, "source": left, "target": right, "result": result,
+                     "decision": "keep_target" if right not in (None, "") else "use_source"})
+    return {"source": {"id": str(source.id), "name": getattr(source, "name", None) or
+                       f"{getattr(source, 'first_name', '')} {getattr(source, 'last_name', '')}".strip()},
+            "target": {"id": str(target.id), "name": getattr(target, "name", None) or
+                       f"{getattr(target, 'first_name', '')} {getattr(target, 'last_name', '')}".strip()},
+            "fields": rows, "counts": counts, "conflicts": conflicts or [], "can_merge": not conflicts}
+
+
+@router.get("/companies/{company_id}/merge-preview")
+def company_merge_preview(company_id: uuid.UUID, target_company_id: uuid.UUID,
+                          membership: Membership = Depends(get_current_membership), db: Session = Depends(get_db)):
+    source = _company(db, membership.workspace_id, company_id)
+    target = _company(db, membership.workspace_id, target_company_id)
+    if source.id == target.id:
+        raise HTTPException(status_code=422, detail="Choose two different companies")
+    return _merge_preview(source, target, ("name", "domain", "industry", "website", "phone", "employee_count", "notes"),
+                          _merge_counts(db, membership.workspace_id, Company, "company_id", source.id))
+
+
+@router.get("/contacts/{contact_id}/merge-preview")
+def contact_merge_preview(contact_id: uuid.UUID, target_contact_id: uuid.UUID,
+                          membership: Membership = Depends(get_current_membership), db: Session = Depends(get_db)):
+    source = _contact(db, membership.workspace_id, contact_id)
+    target = _contact(db, membership.workspace_id, target_contact_id)
+    if source.id == target.id:
+        raise HTTPException(status_code=422, detail="Choose two different contacts")
+    conflicts = []
+    if source.company_id and target.company_id and source.company_id != target.company_id:
+        conflicts.append("Contacts belong to different companies; reconcile company ownership before merging")
+    return _merge_preview(source, target, ("first_name", "last_name", "email", "phone", "job_title", "notes"),
+                          _merge_counts(db, membership.workspace_id, Contact, "contact_id", source.id), conflicts)
+
+
 @router.get("/companies/duplicates")
 def company_duplicates(membership: Membership = Depends(get_current_membership), db: Session = Depends(get_db)):
     rows = list(db.scalars(select(Company).where(Company.workspace_id == membership.workspace_id).order_by(Company.name)).all())

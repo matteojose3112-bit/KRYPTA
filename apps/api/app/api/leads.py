@@ -1,10 +1,13 @@
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.deps.auth import get_current_membership, get_current_user, require_roles
 from app.models.activity import Activity
+from app.models.deal import Deal
+from app.models.ticket import Ticket
+from app.models.quote import Quote
 from app.models.campaign import Campaign
 from app.models.company import Company
 from app.models.contact import Contact
@@ -94,6 +97,105 @@ def create_lead(payload: LeadCreate, user: User = Depends(get_current_user),
     db.commit()
     db.refresh(lead)
     return lead
+
+
+
+@router.get("/duplicates")
+def lead_duplicates(membership: Membership = Depends(get_current_membership), db: Session = Depends(get_db)):
+    """Return high-confidence lead duplicates based on normalized email only."""
+    rows = list(db.scalars(select(Lead).where(Lead.workspace_id == membership.workspace_id)
+                           .order_by(Lead.email, Lead.created_at)).all())
+    grouped = {}
+    for row in rows:
+        key = row.email.strip().casefold()
+        grouped.setdefault(key, []).append(row)
+    candidates = []
+    for matches in grouped.values():
+        if len(matches) < 2:
+            continue
+        target = matches[0]
+        for source in matches[1:]:
+            candidates.append({
+                "source_id": str(source.id), "source_name": f"{source.first_name} {source.last_name}",
+                "target_id": str(target.id), "target_name": f"{target.first_name} {target.last_name}",
+                "match_basis": "matching_email", "confidence": 100,
+            })
+    return candidates[:250]
+
+
+def _lead_merge_summary(db: Session, workspace_id: uuid.UUID, source: Lead, target: Lead) -> dict:
+    counts = {}
+    for key, model in (("deals", Deal), ("tickets", Ticket), ("quotes", Quote)):
+        counts[key] = db.scalar(select(func.count()).select_from(model).where(
+            model.workspace_id == workspace_id, model.lead_id == source.id)) or 0
+    counts["activities"] = db.scalar(select(func.count()).select_from(Activity).where(
+        Activity.workspace_id == workspace_id, Activity.entity_type == "lead",
+        Activity.entity_id == source.id)) or 0
+    conflicts = []
+    for field, label in (("company_id", "Company"), ("contact_id", "Contact"), ("campaign_id", "Campaign")):
+        left, right = getattr(source, field), getattr(target, field)
+        if left and right and left != right:
+            conflicts.append(f"{label} associations differ; reconcile them before merging")
+    fields = []
+    for field in ("first_name", "last_name", "email", "company", "source", "status", "notes"):
+        source_value, target_value = getattr(source, field), getattr(target, field)
+        result = target_value if target_value not in (None, "") else source_value
+        fields.append({"field": field, "source": source_value, "target": target_value, "result": result,
+                       "decision": "keep_target" if target_value not in (None, "") else "use_source"})
+    return {"source": {"id": str(source.id), "name": f"{source.first_name} {source.last_name}"},
+            "target": {"id": str(target.id), "name": f"{target.first_name} {target.last_name}"},
+            "counts": counts, "fields": fields, "conflicts": conflicts,
+            "can_merge": not conflicts and source.id != target.id}
+
+
+@router.get("/{lead_id}/merge-preview")
+def lead_merge_preview(lead_id: uuid.UUID, target_lead_id: uuid.UUID,
+                       membership: Membership = Depends(get_current_membership), db: Session = Depends(get_db)):
+    source = db.scalar(select(Lead).where(Lead.id == lead_id, Lead.workspace_id == membership.workspace_id))
+    target = db.scalar(select(Lead).where(Lead.id == target_lead_id, Lead.workspace_id == membership.workspace_id))
+    if source is None or target is None:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    if source.email.casefold() != target.email.casefold():
+        raise HTTPException(status_code=409, detail="Lead merges require an exact normalized email match")
+    return _lead_merge_summary(db, membership.workspace_id, source, target)
+
+
+@router.post("/{lead_id}/merge", response_model=LeadRead)
+def merge_lead(lead_id: uuid.UUID, target_lead_id: uuid.UUID,
+               user: User = Depends(get_current_user),
+               membership: Membership = Depends(require_roles("owner", "admin")), db: Session = Depends(get_db)):
+    source = db.scalar(select(Lead).where(Lead.id == lead_id, Lead.workspace_id == membership.workspace_id))
+    target = db.scalar(select(Lead).where(Lead.id == target_lead_id, Lead.workspace_id == membership.workspace_id))
+    if source is None or target is None:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    if source.id == target.id:
+        raise HTTPException(status_code=422, detail="Choose two different leads")
+    if source.email.casefold() != target.email.casefold():
+        raise HTTPException(status_code=409, detail="Lead merges require an exact normalized email match")
+    preview = _lead_merge_summary(db, membership.workspace_id, source, target)
+    if preview["conflicts"]:
+        raise HTTPException(status_code=409, detail={"message": "Resolve linked-record conflicts before merging", "conflicts": preview["conflicts"]})
+    for field in ("first_name", "last_name", "company", "source", "notes", "assigned_to_user_id", "campaign_id", "company_id", "contact_id"):
+        if getattr(target, field) in (None, "") and getattr(source, field) not in (None, ""):
+            setattr(target, field, getattr(source, field))
+    status_rank = {"new": 0, "contacted": 1, "qualified": 2, "disqualified": 3}
+    if status_rank.get(source.status, 0) > status_rank.get(target.status, 0):
+        target.status = source.status
+    for model in (Deal, Ticket, Quote):
+        for linked in db.scalars(select(model).where(
+            model.workspace_id == membership.workspace_id, model.lead_id == source.id)).all():
+            linked.lead_id = target.id
+    # Preserve the source lead's audit trail as part of the surviving customer's timeline.
+    db.query(Activity).filter(Activity.workspace_id == membership.workspace_id,
+                              Activity.entity_type == "lead", Activity.entity_id == source.id).update(
+                                  {Activity.entity_id: target.id}, synchronize_session=False)
+    _activity(db, membership.workspace_id, user.id, target, "merged",
+              f"Merged duplicate lead {source.first_name} {source.last_name}",
+              {"merged_lead_id": str(source.id), "source_email": source.email})
+    db.delete(source)
+    db.commit()
+    db.refresh(target)
+    return target
 
 
 @router.get("/{lead_id}", response_model=LeadRead)
