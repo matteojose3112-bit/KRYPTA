@@ -83,7 +83,9 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [x] Build workspace-scoped quote records, decimal-safe line items and currency-specific totals.
 - [x] Add draft editing, sent/approved/rejected lifecycle, validity dates and audit events.
 - [ ] Add customer-facing acceptance links, proposal PDFs and expiry notifications.
-- [ ] Build campaign tracking and channel attribution.
+- [x] Build workspace campaign management with channel, UTM metadata, budget, spend, status and date tracking.
+- [x] Attribute leads to campaigns and report downstream deals, won revenue by currency, cost per lead and same-currency ROAS.
+- [ ] Add automatic landing-page click/session capture, UTM ingestion and multi-touch attribution.
 - [ ] Extend the shared customer timeline across leads, deals, tickets and email.
 
 ## Phase 6 — Hardening and launch
