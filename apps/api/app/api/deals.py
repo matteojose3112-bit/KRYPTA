@@ -92,6 +92,17 @@ def create_deal(payload: DealCreate, user: User = Depends(get_current_user),
     return deal
 
 
+@router.get("/deals/{deal_id}", response_model=DealRead)
+def get_deal(deal_id: uuid.UUID, membership: Membership = Depends(get_current_membership),
+             db: Session = Depends(get_db)):
+    deal = db.scalar(select(Deal).where(
+        Deal.id == deal_id, Deal.workspace_id == membership.workspace_id
+    ))
+    if deal is None:
+        raise HTTPException(status_code=404, detail="Deal not found")
+    return deal
+
+
 @router.patch("/deals/{deal_id}", response_model=DealRead)
 def update_deal(deal_id: uuid.UUID, payload: DealUpdate, user: User = Depends(get_current_user),
                 membership: Membership = Depends(require_roles("owner", "admin", "member")),
