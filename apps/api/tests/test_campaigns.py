@@ -35,7 +35,7 @@ def test_campaign_crud_attribution_and_currency_safe_performance(client):
     assert metrics["deals"] == 1 and metrics["won_deals"] == 1
     assert Decimal(metrics["same_currency_won_revenue"]) == Decimal("1200.00")
     assert Decimal(str(metrics["roas"])) == Decimal("3.4286")
-    assert metrics["attribution_model"].startswith("first-touch")
+    assert metrics["attribution_model"].startswith("lead-associated")
 
     # A deal in a different currency is reported separately and never mixed into USD ROAS.
     foreign_deal = client.post("/api/v1/deals", json={
