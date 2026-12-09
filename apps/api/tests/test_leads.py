@@ -85,7 +85,8 @@ def test_lead_duplicate_candidates_preview_and_merge_preserve_history(client):
     source = client.post("/api/v1/leads", json=payload(first_name="Jordan", notes="Source context")).json()
     target = client.post("/api/v1/leads", json=payload(first_name="J.", notes=None)).json()
     # Add a linked deal and activity history to the source lead.
-    stage = client.get("/api/v1/pipeline/stages").json()[0]\n    deal = client.post("/api/v1/deals", json={"title":"Renewal","amount":"1200","currency":"USD","stage_id":stage["id"],"lead_id":source["id"]})
+    stage = client.get("/api/v1/pipeline/stages").json()[0]
+    deal = client.post("/api/v1/deals", json={"title":"Renewal","amount":"1200","currency":"USD","stage_id":stage["id"],"lead_id":source["id"]})
     assert deal.status_code == 201, deal.text
     candidates = client.get("/api/v1/leads/duplicates").json()
     assert any(x["source_id"] == source["id"] and x["target_id"] == target["id"] and x["confidence"] == 100 for x in candidates)
