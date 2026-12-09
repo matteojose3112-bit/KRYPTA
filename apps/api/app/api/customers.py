@@ -7,6 +7,8 @@ from app.deps.auth import get_current_user, get_current_membership, require_role
 from app.models.activity import Activity
 from app.models.company import Company
 from app.models.contact import Contact
+from app.models.deal import Deal
+from app.models.lead import Lead
 from app.models.membership import Membership
 from app.models.user import User
 from app.schemas.customer import CompanyCreate, CompanyRead, CompanyUpdate, ContactCreate, ContactRead, ContactUpdate
@@ -67,6 +69,13 @@ def delete_company(company_id: uuid.UUID, user: User = Depends(get_current_user)
     _audit(db, membership.workspace_id, user.id, "company", row.id, "deleted", f"Deleted company {row.name}")
     for contact in db.scalars(select(Contact).where(Contact.workspace_id == membership.workspace_id, Contact.company_id == row.id)).all():
         contact.company_id = None
+    # Explicitly detach references as well as declaring ON DELETE SET NULL.
+    # This keeps behavior consistent on SQLite test/dev databases where FK
+    # enforcement may not be enabled on every connection.
+    for lead in db.scalars(select(Lead).where(Lead.workspace_id == membership.workspace_id, Lead.company_id == row.id)).all():
+        lead.company_id = None
+    for deal in db.scalars(select(Deal).where(Deal.workspace_id == membership.workspace_id, Deal.company_id == row.id)).all():
+        deal.company_id = None
     db.delete(row); db.commit(); return Response(status_code=204)
 
 @router.get("/contacts", response_model=list[ContactRead])
@@ -108,4 +117,8 @@ def update_contact(contact_id: uuid.UUID, payload: ContactUpdate, user: User = D
 def delete_contact(contact_id: uuid.UUID, user: User = Depends(get_current_user), membership: Membership = Depends(require_roles("owner", "admin")), db: Session = Depends(get_db)):
     row = _contact(db, membership.workspace_id, contact_id)
     _audit(db, membership.workspace_id, user.id, "contact", row.id, "deleted", f"Deleted contact {row.first_name} {row.last_name}")
+    for lead in db.scalars(select(Lead).where(Lead.workspace_id == membership.workspace_id, Lead.contact_id == row.id)).all():
+        lead.contact_id = None
+    for deal in db.scalars(select(Deal).where(Deal.workspace_id == membership.workspace_id, Deal.contact_id == row.id)).all():
+        deal.contact_id = None
     db.delete(row); db.commit(); return Response(status_code=204)

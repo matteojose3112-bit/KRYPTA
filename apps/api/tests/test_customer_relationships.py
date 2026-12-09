@@ -62,9 +62,10 @@ def test_customer_relationships_reject_cross_workspace_and_mismatched_company(cl
     })
     assert bad_lead.status_code == 422
     stage_id = client.get("/api/v1/pipeline/stages").json()[0]["id"]
+    other_company = _company(client, "Different Company")
     mismatch = client.post("/api/v1/deals", json={
         "title": "Mismatched relationship", "stage_id": stage_id,
-        "company_id": company["id"], "contact_id": contact["id"]
+        "company_id": other_company["id"], "contact_id": contact["id"]
     })
     assert mismatch.status_code == 422
     foreign_company = client.post("/api/v1/deals", headers=headers, json={
