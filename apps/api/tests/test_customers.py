@@ -115,3 +115,24 @@ def test_contact_merge_preview_blocks_company_and_email_conflicts(client):
     preview = client.get(f"/api/v1/contacts/{source['id']}/merge-preview", params={"target_contact_id": target["id"]})
     assert preview.status_code == 200 and preview.json()["can_merge"] is False
     assert any("different companies" in item for item in preview.json()["conflicts"])
+
+
+def test_company_duplicate_matching_normalizes_domains_and_names(client):
+    first = client.post("/api/v1/companies", json=company_payload(name="  NORTHSTAR   STUDIO ", domain="https://www.northstar.example/path/")).json()
+    second = client.post("/api/v1/companies", json=company_payload(name="Other Trading Name", domain="northstar.example")).json()
+    third = client.post("/api/v1/companies", json=company_payload(name="northstar studio", domain="different.example")).json()
+    candidates = client.get("/api/v1/companies/duplicates").json()
+    pair = next(item for item in candidates if {item["source_id"], item["target_id"]} == {first["id"], second["id"]})
+    assert pair["match_basis"] == "matching_domain" and pair["confidence"] == 100
+    name_pair = next(item for item in candidates if {item["source_id"], item["target_id"]} == {first["id"], third["id"]})
+    assert name_pair["match_basis"] == "matching_name" and name_pair["confidence"] == 98
+
+
+def test_contact_duplicate_matching_normalizes_phone_and_name(client):
+    first = client.post("/api/v1/contacts", json=contact_payload(email="one@example.com", first_name="JORDAN", last_name="Mitchell", phone="+1 (555) 010-2000")).json()
+    second = client.post("/api/v1/contacts", json=contact_payload(email="two@example.com", first_name=" Jordan ", last_name="MITCHELL", phone="1-555-010-2000")).json()
+    third = client.post("/api/v1/contacts", json=contact_payload(email="three@example.com", first_name="Jordan", last_name="Mitchell", phone="555")).json()
+    candidates = client.get("/api/v1/contacts/duplicates").json()
+    pair = next(item for item in candidates if {item["source_id"], item["target_id"]} == {first["id"], second["id"]})
+    assert pair["match_basis"] == "matching_name_and_phone" and pair["confidence"] == 95
+    assert not any(third["id"] in (item["source_id"], item["target_id"]) for item in candidates)

@@ -1,4 +1,7 @@
+import re
+import unicodedata
 import uuid
+from urllib.parse import urlsplit
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -16,6 +19,24 @@ from app.models.user import User
 from app.schemas.customer import CompanyCreate, CompanyRead, CompanyUpdate, ContactCreate, ContactRead, ContactUpdate
 
 router = APIRouter(tags=["companies and contacts"])
+
+def _normalized_text(value: str | None) -> str:
+    return " ".join(unicodedata.normalize("NFKC", value or "").casefold().split())
+
+
+def _normalized_domain(value: str | None) -> str:
+    raw = (value or "").strip().casefold()
+    if not raw:
+        return ""
+    candidate = raw if "://" in raw else f"//{raw}"
+    host = urlsplit(candidate).hostname or raw.split("/")[0]
+    return host.removeprefix("www.").rstrip(".")
+
+
+def _normalized_phone(value: str | None) -> str:
+    return re.sub(r"\\D", "", value or "")
+
+
 
 def _company(db: Session, workspace_id: uuid.UUID, company_id: uuid.UUID) -> Company:
     row = db.scalar(select(Company).where(Company.id == company_id, Company.workspace_id == workspace_id))
@@ -120,14 +141,19 @@ def company_duplicates(membership: Membership = Depends(get_current_membership),
     candidates = []
     for index, left in enumerate(rows):
         for right in rows[index + 1:]:
+            left_domain, right_domain = _normalized_domain(left.domain), _normalized_domain(right.domain)
             basis = None
-            if left.domain and right.domain and left.domain.casefold() == right.domain.casefold():
-                basis = "matching_domain"
-            elif " ".join(left.name.casefold().split()) == " ".join(right.name.casefold().split()):
-                basis = "matching_name"
+            confidence = 0
+            if left_domain and right_domain and left_domain == right_domain:
+                basis, confidence = "matching_domain", 100
+            elif _normalized_text(left.name) and _normalized_text(left.name) == _normalized_text(right.name):
+                basis, confidence = "matching_name", 98
             if basis:
-                candidates.append({"source_id": str(right.id), "source_name": right.name, "target_id": str(left.id), "target_name": left.name, "match_basis": basis})
+                candidates.append({"source_id": str(right.id), "source_name": right.name,
+                                   "target_id": str(left.id), "target_name": left.name,
+                                   "match_basis": basis, "confidence": confidence})
     return candidates[:250]
+
 
 @router.get("/contacts/duplicates")
 def contact_duplicates(membership: Membership = Depends(get_current_membership), db: Session = Depends(get_db)):
@@ -136,13 +162,21 @@ def contact_duplicates(membership: Membership = Depends(get_current_membership),
     for index, left in enumerate(rows):
         for right in rows[index + 1:]:
             basis = None
-            if left.email.casefold() == right.email.casefold():
-                basis = "matching_email"
-            elif left.phone and right.phone and left.phone == right.phone and left.first_name.casefold().strip() == right.first_name.casefold().strip() and left.last_name.casefold().strip() == right.last_name.casefold().strip():
-                basis = "matching_name_and_phone"
+            confidence = 0
+            if left.email.strip().casefold() == right.email.strip().casefold():
+                basis, confidence = "matching_email", 100
+            else:
+                left_phone, right_phone = _normalized_phone(left.phone), _normalized_phone(right.phone)
+                same_name = (_normalized_text(left.first_name) == _normalized_text(right.first_name)
+                             and _normalized_text(left.last_name) == _normalized_text(right.last_name))
+                if len(left_phone) >= 7 and left_phone == right_phone and same_name:
+                    basis, confidence = "matching_name_and_phone", 95
             if basis:
-                candidates.append({"source_id": str(right.id), "source_name": f"{right.first_name} {right.last_name}", "target_id": str(left.id), "target_name": f"{left.first_name} {left.last_name}", "match_basis": basis})
+                candidates.append({"source_id": str(right.id), "source_name": f"{right.first_name} {right.last_name}",
+                                   "target_id": str(left.id), "target_name": f"{left.first_name} {left.last_name}",
+                                   "match_basis": basis, "confidence": confidence})
     return candidates[:250]
+
 
 @router.post("/companies/{company_id}/merge", response_model=CompanyRead)
 def merge_company(company_id: uuid.UUID, target_company_id: uuid.UUID, user: User = Depends(get_current_user), membership: Membership = Depends(require_roles("owner", "admin")), db: Session = Depends(get_db)):
