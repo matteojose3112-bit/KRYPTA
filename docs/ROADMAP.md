@@ -86,7 +86,7 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [x] Build workspace campaign management with channel, UTM metadata, budget, spend, status and date tracking.
 - [x] Attribute leads to campaigns and report downstream deals, won revenue by currency, cost per lead and same-currency ROAS.
 - [ ] Add automatic landing-page click/session capture, UTM ingestion and multi-touch attribution.
-- [x] Add a workspace-scoped customer timeline across lead/deal/quote/ticket activity, ticket notes and outbound Gmail metadata.
+- [x] Add a workspace-scoped customer timeline across lead/deal/quote/ticket/campaign activity, ticket notes and outbound Gmail metadata.
 - [ ] Add timeline coverage for campaign association history, customer identity resolution beyond explicit lead links, and customer-facing communications.
 
 ## Phase 6 — Hardening and launch
