@@ -12,8 +12,9 @@ from app.models.gmail_template import GmailTemplate
 from app.models.lead import Lead
 from app.models.membership import Membership
 from app.models.pipeline_stage import PipelineStage
+from app.models.quote import Quote, QuoteLineItem
 from app.models.ticket import Ticket, TicketComment
 from app.models.user import User
 from app.models.workspace import Workspace
 
-__all__ = ["Activity", "AuthAttempt", "AuthSession", "AuthToken", "Automation", "AutomationRun", "BackgroundJob", "Deal", "HubSpotConnection", "HubSpotObjectMap", "IntegrationSyncRun", "GmailConnection", "GmailSend", "GmailTemplate", "Lead", "Membership", "PipelineStage", "Ticket", "TicketComment", "User", "Workspace"]
+__all__ = ["Activity", "AuthAttempt", "AuthSession", "AuthToken", "Automation", "AutomationRun", "BackgroundJob", "Deal", "HubSpotConnection", "HubSpotObjectMap", "IntegrationSyncRun", "GmailConnection", "GmailSend", "GmailTemplate", "Lead", "Membership", "PipelineStage", "Quote", "QuoteLineItem", "Ticket", "TicketComment", "User", "Workspace"]
