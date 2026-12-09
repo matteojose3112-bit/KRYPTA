@@ -89,3 +89,29 @@ def test_customer_merge_rejects_cross_workspace_and_self_merge(client):
     other = client.post("/api/v1/auth/register", json={"email":"merge-other@example.com","full_name":"Other User","password":"Another-Strong-123","workspace_name":"Other Workspace"}).json()
     headers = {"Authorization":f"Bearer {other['access_token']}","X-Workspace-ID":other["active_workspace_id"]}
     assert client.post(f"/api/v1/companies/{source['id']}/merge", params={"target_company_id":source["id"]},headers=headers).status_code == 404
+
+
+def test_company_merge_preview_counts_links_and_preserves_both_notes(client):
+    source = client.post("/api/v1/companies", json=company_payload(name="Legacy Northstar", notes="Legacy context")).json()
+    target = client.post("/api/v1/companies", json=company_payload(name="Northstar Group", notes="Current context")).json()
+    contact = client.post("/api/v1/contacts", json=contact_payload(email="legacy-preview@example.com", company_id=source["id"])).json()
+    preview = client.get(f"/api/v1/companies/{source['id']}/merge-preview", params={"target_company_id": target["id"]})
+    assert preview.status_code == 200
+    assert preview.json()["counts"]["contacts"] == 1
+    notes = next(item for item in preview.json()["fields"] if item["field"] == "notes")
+    assert notes["decision"] == "combine_notes"
+    assert "Legacy context" in notes["result"] and "Current context" in notes["result"]
+    merged = client.post(f"/api/v1/companies/{source['id']}/merge", params={"target_company_id": target["id"]})
+    assert merged.status_code == 200
+    assert "Legacy context" in merged.json()["notes"] and "Current context" in merged.json()["notes"]
+    assert client.get(f"/api/v1/contacts/{contact['id']}").json()["company_id"] == target["id"]
+
+
+def test_contact_merge_preview_blocks_company_and_email_conflicts(client):
+    first_company = client.post("/api/v1/companies", json=company_payload(name="First Co")).json()
+    second_company = client.post("/api/v1/companies", json=company_payload(name="Second Co")).json()
+    source = client.post("/api/v1/contacts", json=contact_payload(email="source-preview@example.com", company_id=first_company["id"])).json()
+    target = client.post("/api/v1/contacts", json=contact_payload(email="target-preview@example.com", company_id=second_company["id"])).json()
+    preview = client.get(f"/api/v1/contacts/{source['id']}/merge-preview", params={"target_contact_id": target["id"]})
+    assert preview.status_code == 200 and preview.json()["can_merge"] is False
+    assert any("different companies" in item for item in preview.json()["conflicts"])
