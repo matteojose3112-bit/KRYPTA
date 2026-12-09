@@ -79,7 +79,9 @@ A phase is complete only when its behavior, tests, documentation and operational
 **Status: Support ticket vertical slice delivered; commercial workflows remain planned**
 - [x] Build workspace-scoped support intake, assignment, priority and status tracking.
 - [x] Add ticket notes and ticket audit events to the shared workspace activity feed.
-- [ ] Build quote records, line items, approvals and expiry tracking.
+- [x] Build workspace-scoped quote records, decimal-safe line items and currency-specific totals.
+- [x] Add draft editing, sent/approved/rejected lifecycle, validity dates and audit events.
+- [ ] Add customer-facing acceptance links, proposal PDFs and expiry notifications.
 - [ ] Build campaign tracking and channel attribution.
 - [ ] Extend the shared customer timeline across leads, deals, tickets and email.
 
