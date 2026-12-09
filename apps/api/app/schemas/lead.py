@@ -44,6 +44,7 @@ class LeadUpdate(BaseModel):
     status: LeadStatus = Field(default=None)
     notes: str | None = Field(default=None, max_length=5000)
     assigned_to_user_id: uuid.UUID | None = None
+    campaign_id: uuid.UUID | None = None
 
     @field_validator("first_name", "last_name", "email", mode="before")
     @classmethod
