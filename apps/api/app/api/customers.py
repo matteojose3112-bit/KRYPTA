@@ -65,6 +65,8 @@ def update_company(company_id: uuid.UUID, payload: CompanyUpdate, user: User = D
 def delete_company(company_id: uuid.UUID, user: User = Depends(get_current_user), membership: Membership = Depends(require_roles("owner", "admin")), db: Session = Depends(get_db)):
     row = _company(db, membership.workspace_id, company_id)
     _audit(db, membership.workspace_id, user.id, "company", row.id, "deleted", f"Deleted company {row.name}")
+    for contact in db.scalars(select(Contact).where(Contact.workspace_id == membership.workspace_id, Contact.company_id == row.id)).all():
+        contact.company_id = None
     db.delete(row); db.commit(); return Response(status_code=204)
 
 @router.get("/contacts", response_model=list[ContactRead])
