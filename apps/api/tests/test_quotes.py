@@ -1,5 +1,6 @@
 from datetime import date, timedelta
 from decimal import Decimal
+import uuid
 
 def test_quote_create_totals_edit_send_and_approval(client):
     response = client.post("/api/v1/quotes", json={
@@ -71,7 +72,7 @@ def test_sent_quote_expires_automatically_on_read(client):
     }).json()
     assert client.patch(f"/api/v1/quotes/{quote['id']}", json={"status": "sent"}).status_code == 200
     with client.db_session_factory() as db:
-        row = db.get(Quote, quote["id"])
+        row = db.get(Quote, uuid.UUID(quote["id"]))
         row.valid_until = date.today() - timedelta(days=1)
         db.commit()
     expired = client.get(f"/api/v1/quotes/{quote['id']}")
