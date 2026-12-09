@@ -20,6 +20,7 @@ KRYPTA is an integrated business operations and revenue automation platform. It 
 - Workspace memberships and owner, admin, member, and viewer roles.
 - Workspace-scoped lead CRUD, search, filtering and assignment.
 - Customer support desk with workspace-scoped tickets, customer details, lead linking, priority, status, member assignment and internal notes.
+- Campaign management with channel/UTM metadata, budget and spend tracking, lead-level campaign association, and deal revenue attribution through linked leads.
 - Quotes and proposals with workspace-scoped records, customer/lead association, editable draft line items, decimal-safe totals, currency isolation, validity dates and approval/rejection tracking.
 - Lead audit history and workspace activity feed API.
 - Live dashboard summary API with period filters, pipeline values by currency, lead status, win rate and recent workspace activity.
@@ -44,7 +45,7 @@ The overview dashboard now reads workspace-scoped KPIs, pipeline stage values, l
 | Customer support | Keep customer work visible | Support intake, priorities, assignment, status tracking and internal notes delivered; SLA policies and response-time reporting planned |
 | Quotes & proposals | Manage commercial proposals | Workspace-scoped quotes, line items, currency-safe totals, draft editing, sent/approved/rejected/expired lifecycle and validity dates delivered; customer-facing acceptance links and PDF generation planned |
 | Workflow automation | Automate repeatable CRM work | Event triggers, conditions, allowlisted actions, execution history and retries |
-| Marketing analytics | Track campaign outcomes | Channels, spend, leads and attribution |
+| Marketing analytics | Track campaign outcomes | Workspace campaigns, UTM metadata, spend, lead association and deal revenue attribution delivered; click/session capture and multi-touch models planned |
 | Management reports | Deliver operational visibility | Scheduled summaries, exports and KPI snapshots |
 
 ## Integrations
@@ -153,6 +154,9 @@ All application routes are under `/api/v1`. Authenticated routes require `Author
 | GET / POST | `/quotes` | List or create workspace quotes with line items |
 | GET / PATCH | `/quotes/{id}` | Retrieve or edit a draft quote and its line items |
 | POST | `/quotes/{id}/decision?decision=approved` | Record customer approval or rejection for a sent quote |
+| GET / POST | `/campaigns` | List or create workspace campaigns with channel, UTM metadata, budget and spend |
+| GET / PATCH | `/campaigns/{id}` | Retrieve or update a campaign |
+| GET | `/campaigns/{id}/performance` | Report attributed leads, qualified leads, deals, won revenue by currency, CPL and currency-safe ROAS |
 | GET / PATCH | `/tickets/{id}` | Retrieve or update ticket status, priority, assignment and details |
 | GET / POST | `/tickets/{id}/comments` | List or add ticket notes |
 | GET / POST | `/deals` | List or create opportunities |
@@ -179,7 +183,7 @@ All application routes are under `/api/v1`. Authenticated routes require `Author
 | GET | `/integrations/hubspot/sync-runs` | List sync history |
 | DELETE | `/integrations/hubspot/disconnect` | Remove stored connection and attempt remote revocation (owner/admin) |
 
-Lead statuses: `new`, `contacted`, `qualified`, `disqualified`. Workspace roles: `owner`, `admin`, `member`, `viewer`. Viewers have read-only CRM access; members can edit CRM records; admins can manage team members; owners retain ownership controls.
+Lead statuses: `new`, `contacted`, `qualified`, `disqualified`. Leads can optionally link to a workspace campaign; attributed deals inherit campaign association through their linked lead. Workspace roles: `owner`, `admin`, `member`, `viewer`. Viewers have read-only CRM access; members can edit CRM records; admins can manage team members; owners retain ownership controls.
 
 ## Security and production readiness
 
