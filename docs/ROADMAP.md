@@ -71,7 +71,7 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [x] Add a workspace Analytics page with lead/deal creation trends, current lead-status funnel, source qualification rates and current pipeline-stage distribution.
 - [x] Add 7-day, 30-day, 90-day and 12-month analytics windows with explicit metric definitions.
 - [ ] Add historical status-transition conversion rates, closed-revenue timing and true acquisition cohorts (requires reliable historical event timestamps).
-- [x] Add first-touch campaign-to-lead and lead-to-deal revenue attribution with currency-safe reporting.
+- [x] Add lead-to-campaign and lead-to-deal revenue attribution with currency-safe reporting.
 - [ ] Add historical revenue attribution, forecasting and multi-touch models.
 - [ ] Connect Google Sheets for controlled exports.
 - [ ] Add scheduled management reports and delivery history.
