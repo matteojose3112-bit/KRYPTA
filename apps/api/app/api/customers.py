@@ -39,7 +39,7 @@ def _combine_notes(target_notes: str | None, source_notes: str | None) -> str | 
     if not source_notes: return target_notes
     if not target_notes: return source_notes
     if source_notes.strip() in target_notes: return target_notes
-    return f"{target_notes.rstrip()}\\n\\n--- Merged record notes ---\\n{source_notes.strip()}"
+    return f"{target_notes.rstrip()}\n\n--- Merged record notes ---\n{source_notes.strip()}"
 
 
 def _merge_company(db: Session, workspace_id: uuid.UUID, source: Company, target: Company, actor_id: uuid.UUID) -> Company:
