@@ -9,22 +9,36 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column("leads", sa.Column("company_id", sa.Uuid(), sa.ForeignKey("companies.id", ondelete="SET NULL"), nullable=True))
-    op.add_column("leads", sa.Column("contact_id", sa.Uuid(), sa.ForeignKey("contacts.id", ondelete="SET NULL"), nullable=True))
-    op.create_index("ix_leads_company_id", "leads", ["company_id"])
-    op.create_index("ix_leads_contact_id", "leads", ["contact_id"])
-    op.add_column("deals", sa.Column("company_id", sa.Uuid(), sa.ForeignKey("companies.id", ondelete="SET NULL"), nullable=True))
-    op.add_column("deals", sa.Column("contact_id", sa.Uuid(), sa.ForeignKey("contacts.id", ondelete="SET NULL"), nullable=True))
-    op.create_index("ix_deals_company_id", "deals", ["company_id"])
-    op.create_index("ix_deals_contact_id", "deals", ["contact_id"])
+    # Batch mode keeps this migration compatible with SQLite's table-rebuild
+    # requirements while emitting normal ALTER statements for PostgreSQL.
+    with op.batch_alter_table("leads") as batch_op:
+        batch_op.add_column(sa.Column("company_id", sa.Uuid(), nullable=True))
+        batch_op.add_column(sa.Column("contact_id", sa.Uuid(), nullable=True))
+        batch_op.create_foreign_key("fk_leads_company_id_companies", "companies", ["company_id"], ["id"], ondelete="SET NULL")
+        batch_op.create_foreign_key("fk_leads_contact_id_contacts", "contacts", ["contact_id"], ["id"], ondelete="SET NULL")
+        batch_op.create_index("ix_leads_company_id", ["company_id"])
+        batch_op.create_index("ix_leads_contact_id", ["contact_id"])
+    with op.batch_alter_table("deals") as batch_op:
+        batch_op.add_column(sa.Column("company_id", sa.Uuid(), nullable=True))
+        batch_op.add_column(sa.Column("contact_id", sa.Uuid(), nullable=True))
+        batch_op.create_foreign_key("fk_deals_company_id_companies", "companies", ["company_id"], ["id"], ondelete="SET NULL")
+        batch_op.create_foreign_key("fk_deals_contact_id_contacts", "contacts", ["contact_id"], ["id"], ondelete="SET NULL")
+        batch_op.create_index("ix_deals_company_id", ["company_id"])
+        batch_op.create_index("ix_deals_contact_id", ["contact_id"])
 
 
 def downgrade() -> None:
-    op.drop_index("ix_deals_contact_id", table_name="deals")
-    op.drop_index("ix_deals_company_id", table_name="deals")
-    op.drop_column("deals", "contact_id")
-    op.drop_column("deals", "company_id")
-    op.drop_index("ix_leads_contact_id", table_name="leads")
-    op.drop_index("ix_leads_company_id", table_name="leads")
-    op.drop_column("leads", "contact_id")
-    op.drop_column("leads", "company_id")
+    with op.batch_alter_table("deals") as batch_op:
+        batch_op.drop_index("ix_deals_contact_id")
+        batch_op.drop_index("ix_deals_company_id")
+        batch_op.drop_constraint("fk_deals_contact_id_contacts", type_="foreignkey")
+        batch_op.drop_constraint("fk_deals_company_id_companies", type_="foreignkey")
+        batch_op.drop_column("contact_id")
+        batch_op.drop_column("company_id")
+    with op.batch_alter_table("leads") as batch_op:
+        batch_op.drop_index("ix_leads_contact_id")
+        batch_op.drop_index("ix_leads_company_id")
+        batch_op.drop_constraint("fk_leads_contact_id_contacts", type_="foreignkey")
+        batch_op.drop_constraint("fk_leads_company_id_companies", type_="foreignkey")
+        batch_op.drop_column("contact_id")
+        batch_op.drop_column("company_id")
