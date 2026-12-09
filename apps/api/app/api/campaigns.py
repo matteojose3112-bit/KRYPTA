@@ -123,5 +123,5 @@ def campaign_performance(campaign_id: uuid.UUID, membership: Membership = Depend
         "same_currency_won_revenue": str(same_currency_revenue.quantize(Decimal("0.01"))),
         "roas": round(float(roas), 4) if roas is not None else None,
         "cost_per_lead": str((spend / len(leads)).quantize(Decimal("0.01"))) if leads else None,
-        "attribution_model": "first-touch campaign attached to lead; deals inherit attribution through their linked lead",
+        "attribution_model": "lead-associated campaign; deals inherit attribution through their linked lead",
     }
