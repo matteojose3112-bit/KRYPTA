@@ -1,3 +1,5 @@
+import uuid
+
 from app.models.gmail_send import GmailSend
 
 
@@ -35,9 +37,9 @@ def test_customer_timeline_combines_linked_records_and_exact_email_history(clien
     db = client.db_session_factory()
     try:
         db.add_all([
-            GmailSend(workspace_id=lead["workspace_id"], recipient="avery@example.com",
+            GmailSend(workspace_id=uuid.UUID(lead["workspace_id"]), recipient="avery@example.com",
                       subject="Your onboarding details", status="sent"),
-            GmailSend(workspace_id=lead["workspace_id"], recipient="someone-else@example.com",
+            GmailSend(workspace_id=uuid.UUID(lead["workspace_id"]), recipient="someone-else@example.com",
                       subject="Unrelated customer", status="sent"),
         ])
         db.commit()
