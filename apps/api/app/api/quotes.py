@@ -54,6 +54,8 @@ class QuoteUpdate(BaseModel):
     customer_name: str | None = Field(default=None, max_length=160)
     customer_email: str | None = Field(default=None, max_length=254)
     lead_id: uuid.UUID | None = None
+    company_id: uuid.UUID | None = None
+    contact_id: uuid.UUID | None = None
     valid_until: date | None = None
     notes: str | None = Field(default=None, max_length=10000)
     status: QuoteStatus | None = None
