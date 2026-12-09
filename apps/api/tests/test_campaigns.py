@@ -37,6 +37,21 @@ def test_campaign_crud_attribution_and_currency_safe_performance(client):
     assert Decimal(str(metrics["roas"])) == Decimal("3.4286")
     assert metrics["attribution_model"].startswith("first-touch")
 
+    # A deal in a different currency is reported separately and never mixed into USD ROAS.
+    foreign_deal = client.post("/api/v1/deals", json={
+        "title": "Foreign currency contract", "amount": "900", "currency": "EUR",
+        "stage_id": won_stage["id"], "lead_id": lead_response.json()["id"]
+    })
+    assert foreign_deal.status_code == 201, foreign_deal.text
+    client.patch(f"/api/v1/leads/{lead_response.json()['id']}", json={"status": "qualified"})
+    refreshed = client.get(f"/api/v1/campaigns/{campaign['id']}/performance").json()
+    assert refreshed["qualified_leads"] == 1
+    assert refreshed["qualification_rate"] == 100
+    assert refreshed["same_currency_won_revenue"] == "1200.00"
+    assert refreshed["roas"] == 3.4286
+    assert {item["currency"] for item in refreshed["won_revenue_by_currency"]} == {"EUR", "USD"}
+
+
     updated = client.patch(f"/api/v1/campaigns/{campaign['id']}", json={"spend": "400"})
     assert updated.status_code == 200 and Decimal(updated.json()["spend"]) == Decimal("400.00")
     assert client.patch(f"/api/v1/campaigns/{campaign['id']}", json={"currency": "EUR"}).status_code == 409
