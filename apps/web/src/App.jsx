@@ -161,7 +161,11 @@ function LeadsPage({ workspaceId }) {
     } catch (err) { setError(err.message || "Unable to load leads."); }
     finally { setLoading(false); }
   }
-  async function loadCampaigns() {\n    const response = await apiFetch("/api/v1/campaigns?status=active");\n    if (response.ok) setCampaigns(await response.json());\n  }\n  async function loadMembers() {
+  async function loadCampaigns() {
+    const response = await apiFetch("/api/v1/campaigns?status=active");
+    if (response.ok) setCampaigns(await response.json());
+  }
+  async function loadMembers() {
     if (!workspaceId) return;
     const response = await apiFetch(`/api/v1/workspaces/${workspaceId}/members`);
     if (response.ok) setMembers(await response.json());
@@ -211,7 +215,8 @@ function LeadsPage({ workspaceId }) {
         <label>Email<input required type="email" maxLength="254" value={form.email} onChange={e=>setForm({...form,email:e.target.value})} placeholder="jordan@company.com"/></label>
         <label>Company<input maxLength="160" value={form.company} onChange={e=>setForm({...form,company:e.target.value})} placeholder="Company name"/></label>
         <label>Lead source<select value={form.source} onChange={e=>setForm({...form,source:e.target.value})}><option>Website</option><option>Referral</option><option>LinkedIn</option><option>Campaign</option><option>Other</option></select></label>
-        <label>Campaign attribution<select value={form.campaign_id} onChange={e=>setForm({...form,campaign_id:e.target.value})}><option value="">Unattributed</option>{campaigns.map(c=><option key={c.id} value={c.id}>{c.name} · {c.source||c.channel}</option>)}</select></label>\n        <label>Assign to<select value={form.assigned_to_user_id} onChange={e=>setForm({...form,assigned_to_user_id:e.target.value})}><option value="">Unassigned</option>{members.map(m=><option key={m.user.id} value={m.user.id}>{m.user.full_name}</option>)}</select></label>
+        <label>Campaign attribution<select value={form.campaign_id} onChange={e=>setForm({...form,campaign_id:e.target.value})}><option value="">Unattributed</option>{campaigns.map(c=><option key={c.id} value={c.id}>{c.name} · {c.source||c.channel}</option>)}</select></label>
+        <label>Assign to<select value={form.assigned_to_user_id} onChange={e=>setForm({...form,assigned_to_user_id:e.target.value})}><option value="">Unassigned</option>{members.map(m=><option key={m.user.id} value={m.user.id}>{m.user.full_name}</option>)}</select></label>
         <label className="lead-notes">Notes<textarea maxLength="5000" value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})} placeholder="Context, needs, or next steps..."/></label>
       </div>
       {formError && <p className="form-error">{formError}</p>}
