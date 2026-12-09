@@ -17,3 +17,18 @@ def test_ticket_validation_and_workspace_scope(client):
     headers = dict(client.headers); headers["x-workspace-id"] = "00000000-0000-0000-0000-000000000001"
     assert client.get(f"/api/v1/tickets/{ticket['id']}", headers=headers).status_code == 403
     assert client.patch(f"/api/v1/tickets/{ticket['id']}", json={"status":"closed"}, headers=headers).status_code == 403
+
+
+def test_ticket_company_contact_links_and_update(client):
+    company = client.post("/api/v1/customers/companies", json={"name":"Acme Support"})
+    assert company.status_code == 201, company.text
+    company_id = company.json()["id"]
+    contact = client.post("/api/v1/customers/contacts", json={"first_name":"Sam","last_name":"Lee","email":"sam@acme.example","company_id":company_id})
+    assert contact.status_code == 201, contact.text
+    contact_id = contact.json()["id"]
+    created = client.post("/api/v1/tickets", json={"subject":"Account access issue","description":"Cannot access account","company_id":company_id,"contact_id":contact_id})
+    assert created.status_code == 201, created.text
+    assert created.json()["company_id"] == company_id and created.json()["contact_id"] == contact_id
+    updated = client.patch(f"/api/v1/tickets/{created.json()['id']}", json={"contact_id":None})
+    assert updated.status_code == 200 and updated.json()["contact_id"] is None
+    assert client.post("/api/v1/tickets", json={"subject":"Invalid customer","description":"Details","company_id":"00000000-0000-0000-0000-000000000001"}).status_code == 422
