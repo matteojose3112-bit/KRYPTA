@@ -20,6 +20,7 @@ KRYPTA is an integrated business operations and revenue automation platform. It 
 - Workspace memberships and owner, admin, member, and viewer roles.
 - Workspace-scoped lead CRUD, search, filtering and assignment.
 - Customer support desk with workspace-scoped tickets, customer details, lead linking, priority, status, member assignment and internal notes.
+- Quotes and proposals with workspace-scoped records, customer/lead association, editable draft line items, decimal-safe totals, currency isolation, validity dates and approval/rejection tracking.
 - Lead audit history and workspace activity feed API.
 - Live dashboard summary API with period filters, pipeline values by currency, lead status, win rate and recent workspace activity.
 - Workspace-specific sales stages and deal CRUD.
@@ -41,7 +42,7 @@ The overview dashboard now reads workspace-scoped KPIs, pipeline stage values, l
 | Email follow-ups | Consistent communication | Gmail connection, manual sending, reusable templates and send history delivered; sequences planned |
 | Business intelligence | Understand performance | Live KPI dashboard and workspace analytics delivered; historical conversion cohorts and revenue attribution planned |
 | Customer support | Keep customer work visible | Support intake, priorities, assignment, status tracking and internal notes delivered; SLA policies and response-time reporting planned |
-| Quotes & proposals | Manage commercial proposals | Quotes, line items, status, expiry and follow-up |
+| Quotes & proposals | Manage commercial proposals | Workspace-scoped quotes, line items, currency-safe totals, draft editing, sent/approved/rejected/expired lifecycle and validity dates delivered; customer-facing acceptance links and PDF generation planned |
 | Workflow automation | Automate repeatable CRM work | Event triggers, conditions, allowlisted actions, execution history and retries |
 | Marketing analytics | Track campaign outcomes | Channels, spend, leads and attribution |
 | Management reports | Deliver operational visibility | Scheduled summaries, exports and KPI snapshots |
@@ -149,6 +150,9 @@ All application routes are under `/api/v1`. Authenticated routes require `Author
 | GET | `/activity/leads/{id}` | Lead activity history |
 | GET | `/pipeline/stages` | Workspace pipeline stages |
 | GET / POST | `/tickets` | List or create workspace support tickets |
+| GET / POST | `/quotes` | List or create workspace quotes with line items |
+| GET / PATCH | `/quotes/{id}` | Retrieve or edit a draft quote and its line items |
+| POST | `/quotes/{id}/decision?decision=approved` | Record customer approval or rejection for a sent quote |
 | GET / PATCH | `/tickets/{id}` | Retrieve or update ticket status, priority, assignment and details |
 | GET / POST | `/tickets/{id}/comments` | List or add ticket notes |
 | GET / POST | `/deals` | List or create opportunities |
