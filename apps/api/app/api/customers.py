@@ -35,7 +35,14 @@ def _audit(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, kind: str,
     db.add(Activity(workspace_id=workspace_id, actor_user_id=actor_id, entity_type=kind, entity_id=entity_id, action=action, summary=summary))
 
 
-def _combine_notes(target_notes: str | None, source_notes: str | None) -> str | None:\n    if not source_notes: return target_notes\n    if not target_notes: return source_notes\n    if source_notes.strip() in target_notes: return target_notes\n    return f"{target_notes.rstrip()}\\n\\n--- Merged record notes ---\\n{source_notes.strip()}"\n\ndef _merge_company(db: Session, workspace_id: uuid.UUID, source: Company, target: Company, actor_id: uuid.UUID) -> Company:
+def _combine_notes(target_notes: str | None, source_notes: str | None) -> str | None:
+    if not source_notes: return target_notes
+    if not target_notes: return source_notes
+    if source_notes.strip() in target_notes: return target_notes
+    return f"{target_notes.rstrip()}\\n\\n--- Merged record notes ---\\n{source_notes.strip()}"
+
+
+def _merge_company(db: Session, workspace_id: uuid.UUID, source: Company, target: Company, actor_id: uuid.UUID) -> Company:
     if source.id == target.id:
         raise HTTPException(status_code=422, detail="Choose two different companies")
     # Move contacts and all first-class CRM relationships before deleting source.

@@ -123,7 +123,14 @@ def lead_duplicates(membership: Membership = Depends(get_current_membership), db
     return candidates[:250]
 
 
-def _combine_notes(target_notes: str | None, source_notes: str | None) -> str | None:\n    if not source_notes: return target_notes\n    if not target_notes: return source_notes\n    if source_notes.strip() in target_notes: return target_notes\n    return f"{target_notes.rstrip()}\\n\\n--- Merged record notes ---\\n{source_notes.strip()}"\n\ndef _lead_merge_summary(db: Session, workspace_id: uuid.UUID, source: Lead, target: Lead) -> dict:
+def _combine_notes(target_notes: str | None, source_notes: str | None) -> str | None:
+    if not source_notes: return target_notes
+    if not target_notes: return source_notes
+    if source_notes.strip() in target_notes: return target_notes
+    return f"{target_notes.rstrip()}\\n\\n--- Merged record notes ---\\n{source_notes.strip()}"
+
+
+def _lead_merge_summary(db: Session, workspace_id: uuid.UUID, source: Lead, target: Lead) -> dict:
     counts = {}
     for key, model in (("deals", Deal), ("tickets", Ticket), ("quotes", Quote)):
         counts[key] = db.scalar(select(func.count()).select_from(model).where(
