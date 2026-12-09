@@ -61,3 +61,18 @@ def test_quote_decision_requires_sent_state_and_expiry_is_enforced(client):
     sent = client.patch(f"/api/v1/quotes/{quote['id']}", json={"status": "sent"})
     assert sent.status_code == 200
     assert client.post(f"/api/v1/quotes/{quote['id']}/decision?decision=rejected").json()["status"] == "rejected"
+
+def test_sent_quote_expires_automatically_on_read(client):
+    from app.models.quote import Quote
+    quote = client.post("/api/v1/quotes", json={
+        "title": "Time-limited offer", "currency": "USD",
+        "valid_until": (date.today() + timedelta(days=2)).isoformat(),
+        "items": [{"description": "Service", "quantity": "1", "unit_price": "50"}]
+    }).json()
+    assert client.patch(f"/api/v1/quotes/{quote['id']}", json={"status": "sent"}).status_code == 200
+    with client.db_session_factory() as db:
+        row = db.get(Quote, quote["id"])
+        row.valid_until = date.today() - timedelta(days=1)
+        db.commit()
+    expired = client.get(f"/api/v1/quotes/{quote['id']}")
+    assert expired.status_code == 200 and expired.json()["status"] == "expired"
