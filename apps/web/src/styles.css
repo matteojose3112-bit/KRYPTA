@@ -83,3 +83,14 @@
 .quote-actions .muted{margin-right:auto;font-size:11px}
 @media(max-width:1000px){.quote-workspace{grid-template-columns:1fr}.quote-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.quote-form-grid{grid-template-columns:1fr}.quote-line-editor{grid-template-columns:1fr 1fr}.quote-line-editor label:first-child{grid-column:1/-1}.quote-line-editor>strong{padding:0}.quote-actions{flex-wrap:wrap}.quote-actions .muted{width:100%}}
+
+
+/* Sprint 9 — campaign attribution */
+.campaign-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:20px 0}
+.campaign-metrics article{background:#11151e;border:1px solid var(--line);border-radius:9px;padding:13px;display:flex;flex-direction:column;gap:7px}
+.campaign-metrics small{font-size:10px;color:var(--muted);letter-spacing:.1em;font-weight:700}
+.campaign-metrics strong{font-size:23px}
+.campaign-revenue-breakdown{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--line);font-size:12px}
+.campaign-revenue-breakdown strong{width:100%;font-size:12px}
+.campaign-revenue-breakdown span{padding:7px 10px;border:1px solid var(--line);border-radius:7px;color:#d4d5de}
+@media(max-width:640px){.campaign-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
