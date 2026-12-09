@@ -23,22 +23,26 @@ export default function CompaniesPage({ workspaceId }) {
     setLoading(true);setError("");
     try{
       const params=new URLSearchParams({limit:"250"});if(search.trim())params.set("search",search.trim());
-      const [co,ct,cd,td]=await Promise.all([api(`/api/v1/companies?${params}`),api(`/api/v1/contacts?${params}`),api("/api/v1/companies/duplicates"),api("/api/v1/contacts/duplicates")]);
-      setCompanies(co);setContacts(ct);setCompanyDuplicates(cd);setContactDuplicates(td);
+      const [co,ct,cd,td,ld]=await Promise.all([api(`/api/v1/companies?${params}`),api(`/api/v1/contacts?${params}`),api("/api/v1/companies/duplicates"),api("/api/v1/contacts/duplicates"),api("/api/v1/leads/duplicates")]);
+      setCompanies(co);setContacts(ct);setCompanyDuplicates(cd);setContactDuplicates(td);setLeadDuplicates(ld);
     }catch(err){setError(err.message);}finally{setLoading(false);}
   }
   useEffect(()=>{load();},[workspaceId,search]);
 
   async function mergeCandidate(kind,candidate){
-    const sourceLabel=candidate.source_name,targetLabel=candidate.target_name;
-    const message=kind==="company"
-      ? `Merge "${sourceLabel}" into "${targetLabel}"? All contacts, leads, deals, tickets and quotes will be reassigned. The source company will be removed.`
-      : `Merge "${sourceLabel}" into "${targetLabel}"? Linked leads, deals, tickets and quotes will be reassigned. The source contact will be removed.`;
-    if(!window.confirm(message))return;
     setBusy(true);setError("");
     try{
-      const params=new URLSearchParams(kind==="company"?{target_company_id:candidate.target_id}:{target_contact_id:candidate.target_id});
-      await api(`/api/v1/${kind==="company"?"companies":"contacts"}/${candidate.source_id}/merge?${params}`,{method:"POST"});
+      const resource=kind==="company"?"companies":kind==="contact"?"contacts":"leads";
+      const targetParam=kind==="company"?"target_company_id":kind==="contact"?"target_contact_id":"target_lead_id";
+      const params=new URLSearchParams({[targetParam]:candidate.target_id});
+      const preview=await api(`/api/v1/${resource}/${candidate.source_id}/merge-preview?${params}`);
+      const countText=Object.entries(preview.counts||{}).map(([key,value])=>value+" "+key).join(", ");
+      const fieldText=(preview.fields||[]).filter(x=>x.source!==null&&x.source!==undefined&&x.source!=="").map(x=>x.field+": "+(x.decision==="use_source"?"use source":x.decision==="combine_notes"?"combine both":"keep target")).join("; ");
+      const conflictText=(preview.conflicts||[]).join("\n");
+      const message="Merge \""+candidate.source_name+"\" into \""+candidate.target_name+"\"?\n\nLinked records: "+(countText||"none")+".\nField decisions: "+(fieldText||"keep target values")+".\n"+(conflictText?"Conflicts: "+conflictText+"\n":"")+"\nThe source record will be removed.";
+      if(!preview.can_merge){setError(conflictText||"This merge needs conflict resolution first.");return;}
+      if(!window.confirm(message))return;
+      await api(`/api/v1/${resource}/${candidate.source_id}/merge?${params}`,{method:"POST"});
       await load();
     }catch(err){setError(err.message);}finally{setBusy(false);}
   }
