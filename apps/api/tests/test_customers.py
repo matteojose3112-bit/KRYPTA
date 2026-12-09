@@ -45,3 +45,10 @@ def test_contact_validation_and_company_delete_preserves_contact(client):
     contact = client.post("/api/v1/contacts", json=contact_payload(company_id=company["id"])).json()
     assert client.delete(f"/api/v1/companies/{company['id']}").status_code == 204
     assert client.get(f"/api/v1/contacts/{contact['id']}").json()["company_id"] is None
+
+def test_required_company_and_contact_fields_reject_explicit_null(client):
+    company = client.post("/api/v1/companies", json=company_payload()).json()
+    contact = client.post("/api/v1/contacts", json=contact_payload()).json()
+    assert client.patch(f"/api/v1/companies/{company['id']}", json={"name": None}).status_code == 422
+    assert client.patch(f"/api/v1/contacts/{contact['id']}", json={"email": None}).status_code == 422
+    assert client.patch(f"/api/v1/contacts/{contact['id']}", json={"first_name": None}).status_code == 422

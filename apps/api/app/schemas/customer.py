@@ -32,7 +32,7 @@ class CompanyCreate(BaseModel):
         return value.removeprefix("www.") or None
 
 class CompanyUpdate(CompanyCreate):
-    name: str | None = Field(default=None, min_length=2, max_length=180)
+    name: str = Field(default=None, min_length=2, max_length=180)
 
 class CompanyRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -69,9 +69,9 @@ class ContactCreate(BaseModel):
     def normalize_email(cls, value: str) -> str: return _email(value)
 
 class ContactUpdate(ContactCreate):
-    first_name: str | None = Field(default=None, min_length=1, max_length=80)
-    last_name: str | None = Field(default=None, min_length=1, max_length=80)
-    email: str | None = Field(default=None, min_length=3, max_length=254)
+    first_name: str = Field(default=None, min_length=1, max_length=80)
+    last_name: str = Field(default=None, min_length=1, max_length=80)
+    email: str = Field(default=None, min_length=3, max_length=254)
 
     @field_validator("email")
     @classmethod
