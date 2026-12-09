@@ -30,7 +30,7 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [x] Add dashboard API tests for persisted KPI calculations, date filters and workspace isolation.
 
 ## Phase 2 — CRM and revenue workflow
-**Status: Initial vertical slice complete**
+**Status: CRM core delivered; integration expansion remains planned**
 - [x] Implement workspace-specific pipeline stages.
 - [x] Implement deal creation, listing, editing, stage movement and deletion.
 - [x] Link deals to leads and assign deal owners.
@@ -44,6 +44,27 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [x] Add automatic access-token refresh and connection status.
 - [x] Import HubSpot contacts and deals with remote-ID mapping, resumable pagination and sync history.
 - [ ] Add bidirectional sync, conflict resolution and background retries.
+
+## Sprint 11 — Customer & Company Management
+**Status: Complete — delivered and CI-verified**
+- [x] Workspace-scoped company and contact CRUD, search, company association and audit history.
+- [x] Link company/contact identities to leads, deals, support tickets and quotes with workspace validation.
+- [x] Preserve linked records when company/contact records are deleted or merged.
+- [x] Detect company and contact duplicates with normalized identity signals and explainable confidence.
+- [x] Preview merges with linked-record counts, field inheritance decisions and blocking conflicts.
+- [x] Review and confirm merges in the Companies & Contacts UI.
+- [x] Verify API tests, frontend production build and database migrations in CI.
+- [x] Final verification: 90 API tests passed; React build and migrations passed in GitHub Actions run #331.
+
+## Sprint 12 — Integration Reliability & Sync
+**Status: Started — scope established; implementation in progress**
+- [ ] Move HubSpot imports from request-bound execution into the durable background job system.
+- [ ] Prevent concurrent syncs for the same workspace/provider and make sync dispatch idempotent.
+- [ ] Add bounded retry, backoff, recoverable failure states and owner/admin retry controls.
+- [ ] Persist per-object progress/cursors and expose actionable sync status/history.
+- [ ] Add safe conflict handling and field ownership rules before enabling any bidirectional writes.
+- [ ] Add failure-injection, retry, duplicate-dispatch and workspace-isolation tests.
+- [ ] Keep one-way import as the default until conflict rules and outbound scopes are verified.
 
 ## Phase 3 — Workflow and communication automation
 **Status: Durable CRM automation queue and manual Gmail communication delivered; automated follow-up sequences remain planned**
