@@ -20,6 +20,7 @@ KRYPTA is an integrated business operations and revenue automation platform. It 
 - Workspace memberships and owner, admin, member, and viewer roles.
 - Workspace-scoped lead CRUD, search, filtering and assignment.
 - Customer support desk with workspace-scoped tickets, customer details, lead linking, priority, status, member assignment and internal notes.
+- Unified customer timeline combining lead/deal/quote/ticket activity, internal ticket notes and outbound Gmail send metadata using explicit lead links and exact email matching.
 - Campaign management with channel/UTM metadata, budget and spend tracking, lead-level campaign association, and deal revenue attribution through linked leads.
 - Quotes and proposals with workspace-scoped records, customer/lead association, editable draft line items, decimal-safe totals, currency isolation, validity dates and approval/rejection tracking.
 - Lead audit history and workspace activity feed API.
@@ -149,6 +150,7 @@ All application routes are under `/api/v1`. Authenticated routes require `Author
 | GET | `/dashboard/summary?period=30d` | Workspace KPI summary (`7d`, `30d`, `90d`, `all`) |
 | GET | `/dashboard/analytics?period=30d` | Lead/deal trends, current lead funnel, source qualification and pipeline stages (`7d`, `30d`, `90d`, `12m`) |
 | GET | `/activity/leads/{id}` | Lead activity history |
+| GET | `/customers/leads/{id}/timeline` | Unified customer history across linked CRM records, ticket notes and exact-recipient Gmail metadata |
 | GET | `/pipeline/stages` | Workspace pipeline stages |
 | GET / POST | `/tickets` | List or create workspace support tickets |
 | GET / POST | `/quotes` | List or create workspace quotes with line items |
