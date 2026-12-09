@@ -110,9 +110,13 @@ def _replace_items(db: Session, quote: Quote, items: list[LineItemInput]) -> Non
     db.query(QuoteLineItem).filter(QuoteLineItem.quote_id == quote.id, QuoteLineItem.workspace_id == quote.workspace_id).delete(synchronize_session=False)
     subtotal = Decimal("0.00")
     for index, item in enumerate(items):
-        line_total = (item.quantity * item.unit_price).quantize(CENT, rounding=ROUND_HALF_UP)
+        quantity = item.quantity.quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
+        unit_price = item.unit_price.quantize(CENT, rounding=ROUND_HALF_UP)
+        line_total = (quantity * unit_price).quantize(CENT, rounding=ROUND_HALF_UP)
         subtotal += line_total
-        db.add(QuoteLineItem(quote_id=quote.id, workspace_id=quote.workspace_id, description=item.description, quantity=item.quantity, unit_price=item.unit_price, line_total=line_total, position=index))
+        if subtotal > Decimal("999999999999.99"):
+            raise HTTPException(status_code=422, detail="Quote total exceeds the supported currency precision")
+        db.add(QuoteLineItem(quote_id=quote.id, workspace_id=quote.workspace_id, description=item.description, quantity=quantity, unit_price=unit_price, line_total=line_total, position=index))
     quote.subtotal = subtotal.quantize(CENT, rounding=ROUND_HALF_UP)
     quote.total = quote.subtotal
 
