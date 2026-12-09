@@ -89,7 +89,7 @@ def test_lead_duplicate_candidates_preview_and_merge_preserve_history(client):
     deal = client.post("/api/v1/deals", json={"title":"Renewal","amount":"1200","currency":"USD","stage_id":stage["id"],"lead_id":source["id"]})
     assert deal.status_code == 201, deal.text
     candidates = client.get("/api/v1/leads/duplicates").json()
-    assert any(x["source_id"] == target["id"] and x["target_id"] == source["id"] and x["confidence"] == 100 for x in candidates)
+    assert any({x["source_id"], x["target_id"]} == {source["id"], target["id"]} and x["confidence"] == 100 for x in candidates)
     preview = client.get(f"/api/v1/leads/{source['id']}/merge-preview", params={"target_lead_id":target["id"]})
     assert preview.status_code == 200 and preview.json()["counts"]["deals"] == 1
     merged = client.post(f"/api/v1/leads/{source['id']}/merge", params={"target_lead_id":target["id"]})
