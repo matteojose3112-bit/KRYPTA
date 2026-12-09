@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.deps.auth import get_current_membership, get_current_user, require_roles
 from app.models.activity import Activity
+from app.models.campaign import Campaign
 from app.models.lead import Lead
 from app.models.membership import Membership
 from app.models.user import User
@@ -29,7 +30,7 @@ def _activity(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, lead: L
 def _lead_event_data(lead: Lead) -> dict:
     return {"id": lead.id, "first_name": lead.first_name, "last_name": lead.last_name, "email": lead.email,
             "company": lead.company, "source": lead.source, "status": lead.status,
-            "assigned_to_user_id": lead.assigned_to_user_id}
+            "assigned_to_user_id": lead.assigned_to_user_id, "campaign_id": lead.campaign_id}
 
 
 @router.get("", response_model=list[LeadRead])
@@ -57,6 +58,8 @@ def create_lead(payload: LeadCreate, user: User = Depends(get_current_user),
                 membership: Membership = Depends(require_roles("owner", "admin", "member")),
                 db: Session = Depends(get_db)) -> Lead:
     _ensure_workspace_member(db, membership.workspace_id, payload.assigned_to_user_id)
+    if payload.campaign_id and db.scalar(select(Campaign.id).where(Campaign.id == payload.campaign_id, Campaign.workspace_id == membership.workspace_id)) is None:
+        raise HTTPException(status_code=422, detail="Campaign must belong to this workspace")
     lead = Lead(**payload.model_dump(), workspace_id=membership.workspace_id, created_by_user_id=user.id)
     db.add(lead)
     db.flush()
@@ -86,6 +89,8 @@ def update_lead(lead_id: uuid.UUID, payload: LeadUpdate, user: User = Depends(ge
     changes = payload.model_dump(exclude_unset=True)
     if "assigned_to_user_id" in changes:
         _ensure_workspace_member(db, membership.workspace_id, changes["assigned_to_user_id"])
+    if changes.get("campaign_id") and db.scalar(select(Campaign.id).where(Campaign.id == changes["campaign_id"], Campaign.workspace_id == membership.workspace_id)) is None:
+        raise HTTPException(status_code=422, detail="Campaign must belong to this workspace")
     previous_status = lead.status
     before = {key: str(getattr(lead, key)) if getattr(lead, key) is not None else None for key in changes}
     for field, value in changes.items():
