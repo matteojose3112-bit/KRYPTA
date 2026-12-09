@@ -22,6 +22,7 @@ class LeadCreate(BaseModel):
     status: LeadStatus = "new"
     notes: str | None = Field(default=None, max_length=5000)
     assigned_to_user_id: uuid.UUID | None = None
+    campaign_id: uuid.UUID | None = None
 
     @field_validator("first_name", "last_name", "email", mode="before")
     @classmethod
@@ -61,6 +62,7 @@ class LeadRead(BaseModel):
     workspace_id: uuid.UUID
     created_by_user_id: uuid.UUID | None
     assigned_to_user_id: uuid.UUID | None
+    campaign_id: uuid.UUID | None
     first_name: str
     last_name: str
     email: str
