@@ -83,13 +83,14 @@ export default function CustomerTimelinePage({ workspaceId }) {
       <article className="panel customer-history">
         {active && <div className="customer-history-heading">
           <div><p className="eyebrow">CUSTOMER RECORD</p><h2>{active.first_name} {active.last_name}</h2>
-            <p className="muted">{active.email}{active.company ? ` · ${active.company}` : ""}</p></div>
+            <p className="muted">{active.email}{active.company ? ` · ${active.company}` : ""}</p>
+            {(timeline?.customer?.company_record || timeline?.customer?.contact) && <p className="muted">Linked company: {timeline.customer.company_record?.name || "—"} · Contact: {timeline.customer.contact?.name || "—"}</p>}</div>
           <span className="connection-pill connected">{active.status}</span>
         </div>}
         {timeline && <div className="customer-history-counts">
           <span><b>{counts.activities || 0}</b> activity events</span><span><b>{counts.deals || 0}</b> deals</span>
           <span><b>{counts.quotes || 0}</b> quotes</span><span><b>{counts.campaigns || 0}</b> campaigns</span><span><b>{counts.tickets || 0}</b> tickets</span>
-          <span><b>{counts.emails || 0}</b> emails</span>
+          <span><b>{counts.emails || 0}</b> emails</span><span><b>{counts.companies || 0}</b> companies</span><span><b>{counts.contacts || 0}</b> contacts</span>
         </div>}
         {timelineLoading ? <div className="leads-state">Loading customer history…</div> :
           !active ? <div className="leads-state"><b>Select a customer</b><span>Choose a lead record to inspect its linked history.</span></div> :
