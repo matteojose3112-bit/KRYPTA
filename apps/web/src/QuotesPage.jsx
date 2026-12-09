@@ -87,11 +87,11 @@ export default function QuotesPage({ workspaceId }) {
   }
   const counts = useMemo(() => Object.fromEntries(statuses.map(s => [s, quotes.filter(q => q.status === s).length])), [quotes]);
   return <section className="quotes-page">
-    <div className="leads-heading"><div><p className="eyebrow">REVENUE OPERATIONS</p><h1>Quotes & proposals</h1><p className="muted">Build commercial proposals, track decisions, and keep every amount tied to its currency.</p></div><button className="primary" onClick={() => setShowForm(v => !v)}>＋ New quote</button></div>
+    <div className="leads-heading"><div><p className="eyebrow">REVENUE OPERATIONS</p><h1>Quotes & proposals</h1><p className="muted">Build commercial proposals, track decisions, and keep every amount tied to its currency.</p></div><button className="primary" onClick={() => { setEditId(""); setForm({title:"",currency:"USD",customer_name:"",customer_email:"",lead_id:"",valid_until:"",notes:"",items:[blankItem()]}); setShowForm(v => !v); }}>＋ New quote</button></div>
     {error && <div className="leads-error" role="alert">{error}<button className="text-link" onClick={() => setError("")}>Dismiss</button></div>}
     <div className="quote-summary">{statuses.slice(0,4).map(s => <article className="panel" key={s}><small>{s.toUpperCase()}</small><strong>{counts[s] || 0}</strong></article>)}</div>
     {showForm && <form className="panel quote-form" onSubmit={create}>
-      <div className="panel-head"><div><p className="eyebrow">NEW PROPOSAL</p><h2>Quote details</h2></div><button type="button" className="filter" onClick={() => setShowForm(false); setEditId("")}>Close ×</button></div>
+      <div className="panel-head"><div><p className="eyebrow">NEW PROPOSAL</p><h2>Quote details</h2></div><button type="button" className="filter" onClick={() => { setShowForm(false); setEditId(""); }}>Close ×</button></div>
       <div className="quote-form-grid">
         <label>Proposal title<input required minLength="3" maxLength="180" value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="Website redesign"/></label>
         <label>Currency<select value={form.currency} onChange={e=>setForm({...form,currency:e.target.value})}>{["USD","EUR","GBP","COP","CAD","AUD","MXN","BRL"].map(c=><option key={c}>{c}</option>)}</select></label>
