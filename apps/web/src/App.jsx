@@ -5,6 +5,7 @@ import GmailPage from "./GmailPage.jsx";
 import AnalyticsPage from "./AnalyticsPage.jsx";
 import CustomerOpsPage from "./CustomerOpsPage.jsx";
 import QuotesPage from "./QuotesPage.jsx";
+import CampaignsPage from "./CampaignsPage.jsx";
 
 const groups = [
   { title: "WORKSPACE", items: [["Overview","◫"],["Leads","⌁"],["Sales pipeline","⇢"],["Team & access","◎"],["Account security","⛨"]] },
@@ -136,6 +137,7 @@ function AuthPage({ onAuthenticated }) {
 function LeadsPage({ workspaceId }) {
   const [leads, setLeads] = useState([]);
   const [members, setMembers] = useState([]);
+  const [campaigns, setCampaigns] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
@@ -145,7 +147,7 @@ function LeadsPage({ workspaceId }) {
   const [formError, setFormError] = useState("");
   const [selectedHistory, setSelectedHistory] = useState(null);
   const [history, setHistory] = useState([]);
-  const [form, setForm] = useState({ first_name: "", last_name: "", email: "", company: "", source: "Website", notes: "", assigned_to_user_id: "" });
+  const [form, setForm] = useState({ first_name: "", last_name: "", email: "", company: "", source: "Website", notes: "", assigned_to_user_id: "", campaign_id: "" });
 
   async function loadLeads() {
     setLoading(true); setError("");
@@ -159,18 +161,18 @@ function LeadsPage({ workspaceId }) {
     } catch (err) { setError(err.message || "Unable to load leads."); }
     finally { setLoading(false); }
   }
-  async function loadMembers() {
+  async function loadCampaigns() {\n    const response = await apiFetch("/api/v1/campaigns?status=active");\n    if (response.ok) setCampaigns(await response.json());\n  }\n  async function loadMembers() {
     if (!workspaceId) return;
     const response = await apiFetch(`/api/v1/workspaces/${workspaceId}/members`);
     if (response.ok) setMembers(await response.json());
   }
   useEffect(() => { loadLeads(); }, [search, status, workspaceId]);
-  useEffect(() => { loadMembers(); }, [workspaceId]);
+  useEffect(() => { loadMembers(); loadCampaigns(); }, [workspaceId]);
 
   async function createLead(event) {
     event.preventDefault(); setSaving(true); setFormError("");
     try {
-      const payload = { ...form, assigned_to_user_id: form.assigned_to_user_id || null };
+      const payload = { ...form, assigned_to_user_id: form.assigned_to_user_id || null, campaign_id: form.campaign_id || null };
       const response = await apiFetch("/api/v1/leads", { method: "POST", body: JSON.stringify(payload) });
       if (!response.ok) await responseError(response, "Unable to create lead.");
       setForm({ first_name: "", last_name: "", email: "", company: "", source: "Website", notes: "", assigned_to_user_id: "" });
@@ -209,7 +211,7 @@ function LeadsPage({ workspaceId }) {
         <label>Email<input required type="email" maxLength="254" value={form.email} onChange={e=>setForm({...form,email:e.target.value})} placeholder="jordan@company.com"/></label>
         <label>Company<input maxLength="160" value={form.company} onChange={e=>setForm({...form,company:e.target.value})} placeholder="Company name"/></label>
         <label>Lead source<select value={form.source} onChange={e=>setForm({...form,source:e.target.value})}><option>Website</option><option>Referral</option><option>LinkedIn</option><option>Campaign</option><option>Other</option></select></label>
-        <label>Assign to<select value={form.assigned_to_user_id} onChange={e=>setForm({...form,assigned_to_user_id:e.target.value})}><option value="">Unassigned</option>{members.map(m=><option key={m.user.id} value={m.user.id}>{m.user.full_name}</option>)}</select></label>
+        <label>Campaign attribution<select value={form.campaign_id} onChange={e=>setForm({...form,campaign_id:e.target.value})}><option value="">Unattributed</option>{campaigns.map(c=><option key={c.id} value={c.id}>{c.name} · {c.source||c.channel}</option>)}</select></label>\n        <label>Assign to<select value={form.assigned_to_user_id} onChange={e=>setForm({...form,assigned_to_user_id:e.target.value})}><option value="">Unassigned</option>{members.map(m=><option key={m.user.id} value={m.user.id}>{m.user.full_name}</option>)}</select></label>
         <label className="lead-notes">Notes<textarea maxLength="5000" value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})} placeholder="Context, needs, or next steps..."/></label>
       </div>
       {formError && <p className="form-error">{formError}</p>}
@@ -519,7 +521,7 @@ export default function App() {
     <main className="main">
       <header className="topbar"><div className="crumb">Workspace <span>/</span> <b>{active}</b></div><div className="top-actions"><select className="workspace-switch" aria-label="Switch workspace" value={workspaceId} onChange={e=>changeWorkspace(e.target.value)}>{workspaces.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select><span className={"api-status "+api}><i/>{api==="connected"?"API connected":api==="checking"?"Checking API":"API offline"}</span><button className="filter" onClick={logout}>Sign out</button></div></header>
       <div className="page">
-        {active==="Quotes"?<QuotesPage workspaceId={workspaceId}/>:active==="Support"?<CustomerOpsPage workspaceId={workspaceId}/>:active==="Analytics"?<AnalyticsPage workspaceId={workspaceId}/>:active==="Gmail"?<GmailPage workspaceId={workspaceId} role={workspace?.role}/>:active==="Leads"?<LeadsPage workspaceId={workspaceId}/>:active==="Sales pipeline"?<PipelinePage workspaceId={workspaceId}/>:active==="Team & access"?<TeamPage workspace={workspace} onWorkspaceCreated={createWorkspace} user={user}/>:active==="Integrations"?<HubSpotPage workspaceId={workspaceId} role={workspace?.role}/>:active==="Account security"?<SecurityPage onLogout={logout}/>:active==="Automations"?<AutomationsPage workspaceId={workspaceId} role={workspace?.role}/>:<DashboardPage workspaceId={workspaceId} onNavigate={setActive}/> }
+        {active==="Campaigns"?<CampaignsPage workspaceId={workspaceId}/>:active==="Quotes"?<QuotesPage workspaceId={workspaceId}/>:active==="Support"?<CustomerOpsPage workspaceId={workspaceId}/>:active==="Analytics"?<AnalyticsPage workspaceId={workspaceId}/>:active==="Gmail"?<GmailPage workspaceId={workspaceId} role={workspace?.role}/>:active==="Leads"?<LeadsPage workspaceId={workspaceId}/>:active==="Sales pipeline"?<PipelinePage workspaceId={workspaceId}/>:active==="Team & access"?<TeamPage workspace={workspace} onWorkspaceCreated={createWorkspace} user={user}/>:active==="Integrations"?<HubSpotPage workspaceId={workspaceId} role={workspace?.role}/>:active==="Account security"?<SecurityPage onLogout={logout}/>:active==="Automations"?<AutomationsPage workspaceId={workspaceId} role={workspace?.role}/>:<DashboardPage workspaceId={workspaceId} onNavigate={setActive}/> }
       </div>
     </main>
   </div>;
