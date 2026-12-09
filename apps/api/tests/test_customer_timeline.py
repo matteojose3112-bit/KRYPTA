@@ -53,13 +53,31 @@ def test_customer_timeline_combines_linked_records_and_exact_email_history(clien
     assert payload["counts"]["emails"] == 1
     kinds = {item["type"] for item in payload["items"]}
     assert {"activity", "ticket_note", "email"}.issubset(kinds)
-    assert any(item["title"] == "Annual services" or "Annual services" in item["title"]
-               for item in payload["items"])
+    assert any("Annual services" in item["title"] for item in payload["items"])
     assert all("Unrelated customer" not in item["title"] for item in payload["items"])
 
 
 def test_customer_timeline_hides_unknown_or_other_workspace_leads(client):
     import uuid
 
-    response = client.get(f"/api/v1/customers/leads/{uuid.uuid4()}/timeline")
+    lead_response = client.post("/api/v1/leads", json={
+        "first_name": "Private", "last_name": "Customer",
+        "email": "private@example.com",
+    })
+    assert lead_response.status_code == 201, lead_response.text
+    lead_id = lead_response.json()["id"]
+
+    other = client.post("/api/v1/auth/register", json={
+        "email": "other-owner@example.com", "full_name": "Other Owner",
+        "password": "Another-Strong-Password-123", "workspace_name": "Other Workspace",
+    })
+    assert other.status_code == 201, other.text
+    client.headers.update({
+        "Authorization": f"Bearer {other.json()['access_token']}",
+        "X-Workspace-ID": other.json()["active_workspace_id"],
+    })
+
+    response = client.get(f"/api/v1/customers/leads/{lead_id}/timeline")
     assert response.status_code == 404
+    unknown = client.get(f"/api/v1/customers/leads/{uuid.uuid4()}/timeline")
+    assert unknown.status_code == 404
