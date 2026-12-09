@@ -52,3 +52,40 @@ def test_required_company_and_contact_fields_reject_explicit_null(client):
     assert client.patch(f"/api/v1/companies/{company['id']}", json={"name": None}).status_code == 422
     assert client.patch(f"/api/v1/contacts/{contact['id']}", json={"email": None}).status_code == 422
     assert client.patch(f"/api/v1/contacts/{contact['id']}", json={"first_name": None}).status_code == 422
+
+
+def test_company_merge_preserves_contacts_and_all_customer_relationships(client):
+    source = client.post("/api/v1/companies", json=company_payload(name="Northstar Legacy", domain="legacy.example")).json()
+    target = client.post("/api/v1/companies", json=company_payload(name="Northstar Group", domain="group.example")).json()
+    contact = client.post("/api/v1/contacts", json=contact_payload(email="legacy@example.com", company_id=source["id"])).json()
+    lead = client.post("/api/v1/leads", json={"first_name":"Avery","last_name":"Stone","email":"avery@example.com","company_id":source["id"],"contact_id":contact["id"]})
+    assert lead.status_code == 201, lead.text
+    response = client.post(f"/api/v1/companies/{source['id']}/merge", params={"target_company_id":target["id"]})
+    assert response.status_code == 200, response.text
+    assert response.json()["id"] == target["id"]
+    assert client.get(f"/api/v1/companies/{source['id']}").status_code == 404
+    assert client.get(f"/api/v1/contacts/{contact['id']}").json()["company_id"] == target["id"]
+    assert client.get(f"/api/v1/leads/{lead.json()['id']}").json()["company_id"] == target["id"]
+    assert client.get("/api/v1/companies/duplicates").json() == []
+
+def test_contact_merge_reassigns_linked_leads_and_preserves_fields(client):
+    company = client.post("/api/v1/companies", json=company_payload()).json()
+    source = client.post("/api/v1/contacts", json=contact_payload(email="old@example.com", company_id=company["id"], phone="+1 555 0100", job_title="Director")).json()
+    target = client.post("/api/v1/contacts", json=contact_payload(email="new@example.com", phone=None, job_title=None)).json()
+    lead = client.post("/api/v1/leads", json={"first_name":"Jordan","last_name":"Mitchell","email":"jordan.lead@example.com","contact_id":source["id"]})
+    assert lead.status_code == 201, lead.text
+    response = client.post(f"/api/v1/contacts/{source['id']}/merge", params={"target_contact_id":target["id"]})
+    assert response.status_code == 200, response.text
+    assert response.json()["id"] == target["id"]
+    assert response.json()["phone"] == "+1 555 0100"
+    assert response.json()["company_id"] == company["id"]
+    assert client.get(f"/api/v1/contacts/{source['id']}").status_code == 404
+    linked = client.get(f"/api/v1/leads/{lead.json()['id']}").json()
+    assert linked["contact_id"] == target["id"] and linked["company_id"] == company["id"]
+
+def test_customer_merge_rejects_cross_workspace_and_self_merge(client):
+    source = client.post("/api/v1/companies", json=company_payload(name="Source Co")).json()
+    assert client.post(f"/api/v1/companies/{source['id']}/merge", params={"target_company_id":source["id"]}).status_code == 422
+    other = client.post("/api/v1/auth/register", json={"email":"merge-other@example.com","full_name":"Other User","password":"Another-Strong-123","workspace_name":"Other Workspace"}).json()
+    headers = {"Authorization":f"Bearer {other['access_token']}","X-Workspace-ID":other["active_workspace_id"]}
+    assert client.post(f"/api/v1/companies/{source['id']}/merge", params={"target_company_id":source["id"]},headers=headers).status_code == 404

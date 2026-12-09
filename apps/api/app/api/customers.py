@@ -8,6 +8,8 @@ from app.models.activity import Activity
 from app.models.company import Company
 from app.models.contact import Contact
 from app.models.deal import Deal
+from app.models.ticket import Ticket
+from app.models.quote import Quote
 from app.models.lead import Lead
 from app.models.membership import Membership
 from app.models.user import User
@@ -31,6 +33,86 @@ def _validate_company(db: Session, workspace_id: uuid.UUID, company_id: uuid.UUI
 
 def _audit(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, kind: str, entity_id: uuid.UUID, action: str, summary: str) -> None:
     db.add(Activity(workspace_id=workspace_id, actor_user_id=actor_id, entity_type=kind, entity_id=entity_id, action=action, summary=summary))
+
+
+def _merge_company(db: Session, workspace_id: uuid.UUID, source: Company, target: Company, actor_id: uuid.UUID) -> Company:
+    if source.id == target.id:
+        raise HTTPException(status_code=422, detail="Choose two different companies")
+    # Move contacts and all first-class CRM relationships before deleting source.
+    for contact in db.scalars(select(Contact).where(Contact.workspace_id == workspace_id, Contact.company_id == source.id)).all():
+        contact.company_id = target.id
+    for model in (Lead, Deal, Ticket, Quote):
+        for row in db.scalars(select(model).where(model.workspace_id == workspace_id, model.company_id == source.id)).all():
+            row.company_id = target.id
+    # Preserve useful source attributes where the surviving record is blank.
+    for field in ("domain", "industry", "website", "phone", "employee_count", "notes"):
+        if not getattr(target, field) and getattr(source, field):
+            setattr(target, field, getattr(source, field))
+    _audit(db, workspace_id, actor_id, "company", target.id, "merged", f"Merged company {source.name} into {target.name}")
+    _audit(db, workspace_id, actor_id, "company", source.id, "merged_into", f"Merged into company {target.name}")
+    db.delete(source)
+    return target
+
+@router.get("/companies/duplicates")
+def company_duplicates(membership: Membership = Depends(get_current_membership), db: Session = Depends(get_db)):
+    rows = list(db.scalars(select(Company).where(Company.workspace_id == membership.workspace_id).order_by(Company.name)).all())
+    candidates = []
+    for index, left in enumerate(rows):
+        for right in rows[index + 1:]:
+            basis = None
+            if left.domain and right.domain and left.domain.casefold() == right.domain.casefold():
+                basis = "matching_domain"
+            elif " ".join(left.name.casefold().split()) == " ".join(right.name.casefold().split()):
+                basis = "matching_name"
+            if basis:
+                candidates.append({"source_id": str(right.id), "source_name": right.name, "target_id": str(left.id), "target_name": left.name, "match_basis": basis})
+    return candidates[:250]
+
+@router.get("/contacts/duplicates")
+def contact_duplicates(membership: Membership = Depends(get_current_membership), db: Session = Depends(get_db)):
+    rows = list(db.scalars(select(Contact).where(Contact.workspace_id == membership.workspace_id).order_by(Contact.email)).all())
+    candidates = []
+    for index, left in enumerate(rows):
+        for right in rows[index + 1:]:
+            basis = None
+            if left.email.casefold() == right.email.casefold():
+                basis = "matching_email"
+            elif left.phone and right.phone and left.phone == right.phone and left.first_name.casefold().strip() == right.first_name.casefold().strip() and left.last_name.casefold().strip() == right.last_name.casefold().strip():
+                basis = "matching_name_and_phone"
+            if basis:
+                candidates.append({"source_id": str(right.id), "source_name": f"{right.first_name} {right.last_name}", "target_id": str(left.id), "target_name": f"{left.first_name} {left.last_name}", "match_basis": basis})
+    return candidates[:250]
+
+@router.post("/companies/{company_id}/merge", response_model=CompanyRead)
+def merge_company(company_id: uuid.UUID, target_company_id: uuid.UUID, user: User = Depends(get_current_user), membership: Membership = Depends(require_roles("owner", "admin")), db: Session = Depends(get_db)):
+    source = _company(db, membership.workspace_id, company_id)
+    target = _company(db, membership.workspace_id, target_company_id)
+    row = _merge_company(db, membership.workspace_id, source, target, user.id)
+    db.commit(); db.refresh(row)
+    return row
+
+@router.post("/contacts/{contact_id}/merge", response_model=ContactRead)
+def merge_contact(contact_id: uuid.UUID, target_contact_id: uuid.UUID, user: User = Depends(get_current_user), membership: Membership = Depends(require_roles("owner", "admin")), db: Session = Depends(get_db)):
+    source = _contact(db, membership.workspace_id, contact_id)
+    target = _contact(db, membership.workspace_id, target_contact_id)
+    if source.id == target.id:
+        raise HTTPException(status_code=422, detail="Choose two different contacts")
+    if source.email.casefold() == target.email.casefold():
+        raise HTTPException(status_code=409, detail="Contacts share an email; resolve the email conflict before merging")
+    if not target.company_id and source.company_id:
+        target.company_id = source.company_id
+    for field in ("phone", "job_title", "notes"):
+        if not getattr(target, field) and getattr(source, field):
+            setattr(target, field, getattr(source, field))
+    for model in (Lead, Deal, Ticket, Quote):
+        for row in db.scalars(select(model).where(model.workspace_id == membership.workspace_id, model.contact_id == source.id)).all():
+            row.contact_id = target.id
+            if row.company_id is None and target.company_id:
+                row.company_id = target.company_id
+    _audit(db, membership.workspace_id, user.id, "contact", target.id, "merged", f"Merged contact {source.first_name} {source.last_name} into {target.first_name} {target.last_name}")
+    _audit(db, membership.workspace_id, user.id, "contact", source.id, "merged_into", f"Merged into contact {target.first_name} {target.last_name}")
+    db.delete(source); db.commit(); db.refresh(target)
+    return target
 
 @router.get("/companies", response_model=list[CompanyRead])
 def list_companies(search: str | None = Query(default=None, max_length=180), limit: int = Query(default=100, ge=1, le=250),
@@ -76,6 +158,9 @@ def delete_company(company_id: uuid.UUID, user: User = Depends(get_current_user)
         lead.company_id = None
     for deal in db.scalars(select(Deal).where(Deal.workspace_id == membership.workspace_id, Deal.company_id == row.id)).all():
         deal.company_id = None
+    for model in (Ticket, Quote):
+        for linked in db.scalars(select(model).where(model.workspace_id == membership.workspace_id, model.company_id == row.id)).all():
+            linked.company_id = None
     db.delete(row); db.commit(); return Response(status_code=204)
 
 @router.get("/contacts", response_model=list[ContactRead])
@@ -121,4 +206,7 @@ def delete_contact(contact_id: uuid.UUID, user: User = Depends(get_current_user)
         lead.contact_id = None
     for deal in db.scalars(select(Deal).where(Deal.workspace_id == membership.workspace_id, Deal.contact_id == row.id)).all():
         deal.contact_id = None
+    for model in (Ticket, Quote):
+        for linked in db.scalars(select(model).where(model.workspace_id == membership.workspace_id, model.contact_id == row.id)).all():
+            linked.contact_id = None
     db.delete(row); db.commit(); return Response(status_code=204)
