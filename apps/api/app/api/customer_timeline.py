@@ -1,0 +1,117 @@
+import uuid
+from datetime import datetime
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+
+from app.db.session import get_db
+from app.deps.auth import get_current_membership
+from app.models.activity import Activity
+from app.models.deal import Deal
+from app.models.gmail_send import GmailSend
+from app.models.lead import Lead
+from app.models.membership import Membership
+from app.models.quote import Quote
+from app.models.ticket import Ticket, TicketComment
+
+router = APIRouter(prefix="/customers", tags=["customer timeline"])
+
+
+def _item(item_id, event_type, title, summary, occurred_at, status=None, source_id=None):
+    return {
+        "id": str(item_id),
+        "type": event_type,
+        "title": title,
+        "summary": summary,
+        "occurred_at": occurred_at,
+        "status": status,
+        "source_id": str(source_id) if source_id else None,
+    }
+
+
+@router.get("/leads/{lead_id}/timeline")
+def customer_timeline(
+    lead_id: uuid.UUID,
+    limit: int = Query(default=100, ge=1, le=250),
+    membership: Membership = Depends(get_current_membership),
+    db: Session = Depends(get_db),
+):
+    """Return a lead's explicitly linked customer history, scoped to its workspace."""
+    workspace_id = membership.workspace_id
+    lead = db.scalar(select(Lead).where(
+        Lead.id == lead_id, Lead.workspace_id == workspace_id
+    ))
+    if lead is None:
+        raise HTTPException(status_code=404, detail="Customer not found")
+
+    deals = list(db.scalars(select(Deal).where(
+        Deal.workspace_id == workspace_id, Deal.lead_id == lead.id
+    )).all())
+    tickets = list(db.scalars(select(Ticket).where(
+        Ticket.workspace_id == workspace_id, Ticket.lead_id == lead.id
+    )).all())
+    quotes = list(db.scalars(select(Quote).where(
+        Quote.workspace_id == workspace_id, Quote.lead_id == lead.id
+    )).all())
+
+    entity_filters = [
+        (Activity.entity_type == "lead") & (Activity.entity_id == lead.id)
+    ]
+    if deals:
+        entity_filters.append((Activity.entity_type == "deal") & Activity.entity_id.in_([x.id for x in deals]))
+    if tickets:
+        entity_filters.append((Activity.entity_type == "ticket") & Activity.entity_id.in_([x.id for x in tickets]))
+    if quotes:
+        entity_filters.append((Activity.entity_type == "quote") & Activity.entity_id.in_([x.id for x in quotes]))
+
+    events = []
+    activities = db.scalars(select(Activity).where(
+        Activity.workspace_id == workspace_id, or_(*entity_filters)
+    ).order_by(Activity.created_at.desc()).limit(limit)).all()
+    for activity in activities:
+        events.append(_item(
+            activity.id, "activity", activity.summary,
+            activity.action.replace("_", " ").capitalize(), activity.created_at,
+            source_id=activity.entity_id,
+        ))
+
+    for ticket in tickets:
+        comments = db.scalars(select(TicketComment).where(
+            TicketComment.workspace_id == workspace_id,
+            TicketComment.ticket_id == ticket.id,
+        ).order_by(TicketComment.created_at.desc()).limit(limit)).all()
+        for comment in comments:
+            events.append(_item(
+                comment.id, "ticket_note", f"Note on {ticket.subject}",
+                comment.body, comment.created_at, source_id=ticket.id,
+            ))
+
+    # Email is joined only by exact normalized recipient address; message bodies are never stored.
+    sends = db.scalars(select(GmailSend).where(
+        GmailSend.workspace_id == workspace_id,
+        GmailSend.recipient == lead.email,
+    ).order_by(GmailSend.created_at.desc()).limit(limit)).all()
+    for sent in sends:
+        events.append(_item(
+            sent.id, "email", sent.subject,
+            f"Outbound email to {sent.recipient}", sent.sent_at or sent.created_at,
+            status=sent.status,
+        ))
+
+    events.sort(key=lambda event: event["occurred_at"] or datetime.min, reverse=True)
+    return {
+        "customer": {
+            "lead_id": str(lead.id),
+            "name": f"{lead.first_name} {lead.last_name}",
+            "email": lead.email,
+            "company": lead.company,
+        },
+        "counts": {
+            "activities": len(activities),
+            "deals": len(deals),
+            "tickets": len(tickets),
+            "quotes": len(quotes),
+            "emails": len(sends),
+        },
+        "items": events[:limit],
+    }
