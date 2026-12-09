@@ -7,7 +7,21 @@ async function request(path, options = {}) {
   if (token) headers.Authorization = `Bearer ${token}`;
   if (workspace) headers["X-Workspace-ID"] = workspace;
   if (options.body) headers["Content-Type"] = "application/json";
-  const response = await fetch(path, { ...options, headers, credentials: "include" });
+  const send = () => {
+    const currentToken = sessionStorage.getItem("krypta_token");
+    const nextHeaders = { ...headers };
+    if (currentToken) nextHeaders.Authorization = `Bearer ${currentToken}`;
+    return fetch(path, { ...options, headers: nextHeaders, credentials: "include" });
+  };
+  let response = await send();
+  if (response.status === 401 && !path.includes("/auth/refresh")) {
+    const refreshed = await fetch("/api/v1/auth/refresh", { method: "POST", credentials: "include" });
+    if (refreshed.ok) {
+      const data = await refreshed.json();
+      if (data.access_token) sessionStorage.setItem("krypta_token", data.access_token);
+      response = await send();
+    }
+  }
   if (!response.ok) {
     let message = "Unable to complete the request.";
     try { const body = await response.json(); message = body.detail || message; } catch {}
