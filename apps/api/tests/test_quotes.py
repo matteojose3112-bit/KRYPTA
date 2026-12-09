@@ -97,10 +97,10 @@ def test_quote_links_workspace_lead_and_rounds_money(client):
 
 
 def test_quote_company_contact_links_and_update(client):
-    company = client.post("/api/v1/customers/companies", json={"name":"Northwind"})
+    company = client.post("/api/v1/companies", json={"name":"Northwind"})
     assert company.status_code == 201, company.text
     company_id = company.json()["id"]
-    contact = client.post("/api/v1/customers/contacts", json={"first_name":"Alex","last_name":"Kim","email":"alex@northwind.example","company_id":company_id})
+    contact = client.post("/api/v1/contacts", json={"first_name":"Alex","last_name":"Kim","email":"alex@northwind.example","company_id":company_id})
     assert contact.status_code == 201, contact.text
     contact_id = contact.json()["id"]
     created = client.post("/api/v1/quotes", json={"title":"Northwind services","currency":"USD","company_id":company_id,"contact_id":contact_id,"items":[{"description":"Support","quantity":"1","unit_price":"250"}]})
