@@ -5,6 +5,11 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 ## [Unreleased]
 
 ### Added
+- Workspace-scoped campaign management with channel, UTM source/medium/campaign/content/term, landing page, budget, spend, status and date tracking.
+- Lead-level campaign association with workspace validation and lead form campaign picker.
+- Campaign performance reporting for attributed leads, qualification, linked deals, won revenue by currency, cost per lead and same-currency ROAS.
+- Alembic migration and tests for campaign lifecycle, attribution, calculations and workspace isolation.
+- Campaigns workspace UI for campaign creation/editing, status management and performance review.
 - Workspace-scoped quotes and proposals with customer details, optional lead association, unique quote numbers and validity dates.
 - Decimal-safe quote line items with server-calculated totals and one currency per quote.
 - Draft quote editing, sent/approved/rejected/expired states, decision endpoint and workspace activity audit events.
@@ -68,6 +73,7 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 - API tests for auth, roles, workspace isolation, lead history and deal lifecycle.
 
 ### Changed
+- Added the Campaigns destination to workspace navigation and campaign attribution controls to lead creation.
 - Added the Quotes & proposals destination to workspace navigation with API and responsive workspace UI.
 - Added the Analytics destination to workspace navigation and documented the new analytics endpoint and metric semantics.
 - Replaced the illustrative dashboard with workspace-scoped live CRM metrics and date filters.
