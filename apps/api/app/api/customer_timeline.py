@@ -8,6 +8,8 @@ from app.db.session import get_db
 from app.deps.auth import get_current_membership
 from app.models.activity import Activity
 from app.models.campaign import Campaign
+from app.models.company import Company
+from app.models.contact import Contact
 from app.models.deal import Deal
 from app.models.gmail_send import GmailSend
 from app.models.lead import Lead
@@ -45,9 +47,20 @@ def customer_timeline(
     if lead is None:
         raise HTTPException(status_code=404, detail="Customer not found")
 
+    company_ids = {lead.company_id} if lead.company_id else set()
+    contact_ids = {lead.contact_id} if lead.contact_id else set()
     deals = list(db.scalars(select(Deal).where(
         Deal.workspace_id == workspace_id, Deal.lead_id == lead.id
     )).all())
+    for deal in deals:
+        if deal.company_id: company_ids.add(deal.company_id)
+        if deal.contact_id: contact_ids.add(deal.contact_id)
+    company = db.scalar(select(Company).where(
+        Company.id == lead.company_id, Company.workspace_id == workspace_id
+    )) if lead.company_id else None
+    contact = db.scalar(select(Contact).where(
+        Contact.id == lead.contact_id, Contact.workspace_id == workspace_id
+    )) if lead.contact_id else None
     tickets = list(db.scalars(select(Ticket).where(
         Ticket.workspace_id == workspace_id, Ticket.lead_id == lead.id
     )).all())
@@ -69,6 +82,10 @@ def customer_timeline(
     )) if lead.campaign_id else None
     if campaign:
         entity_filters.append((Activity.entity_type == "campaign") & (Activity.entity_id == campaign.id))
+    if company_ids:
+        entity_filters.append((Activity.entity_type == "company") & Activity.entity_id.in_(company_ids))
+    if contact_ids:
+        entity_filters.append((Activity.entity_type == "contact") & Activity.entity_id.in_(contact_ids))
 
     events = []
     activities = db.scalars(select(Activity).where(
@@ -111,6 +128,8 @@ def customer_timeline(
             "name": f"{lead.first_name} {lead.last_name}",
             "email": lead.email,
             "company": lead.company,
+            "company_record": {"id": str(company.id), "name": company.name} if company else None,
+            "contact": {"id": str(contact.id), "name": f"{contact.first_name} {contact.last_name}", "email": contact.email} if contact else None,
         },
         "counts": {
             "activities": len(activities),
@@ -119,6 +138,8 @@ def customer_timeline(
             "quotes": len(quotes),
             "campaigns": 1 if campaign else 0,
             "emails": len(sends),
+            "companies": len(company_ids),
+            "contacts": len(contact_ids),
         },
         "items": events[:limit],
     }

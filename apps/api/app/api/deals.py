@@ -5,6 +5,8 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.deps.auth import get_current_membership, get_current_user, require_roles
 from app.models.activity import Activity
+from app.models.company import Company
+from app.models.contact import Contact
 from app.models.deal import Deal
 from app.models.lead import Lead
 from app.models.membership import Membership
@@ -16,9 +18,30 @@ from app.services.automation_engine import dispatch_event
 router = APIRouter(tags=["sales pipeline"])
 
 
+def _validate_customer_refs(db: Session, workspace_id: uuid.UUID, company_id: uuid.UUID | None,
+                            contact_id: uuid.UUID | None) -> uuid.UUID | None:
+    company = db.scalar(select(Company).where(
+        Company.id == company_id, Company.workspace_id == workspace_id
+    )) if company_id else None
+    if company_id and company is None:
+        raise HTTPException(status_code=422, detail="Company must belong to this workspace")
+    contact = db.scalar(select(Contact).where(
+        Contact.id == contact_id, Contact.workspace_id == workspace_id
+    )) if contact_id else None
+    if contact_id and contact is None:
+        raise HTTPException(status_code=422, detail="Contact must belong to this workspace")
+    if contact:
+        if company_id is None:
+            return contact.company_id
+        if contact.company_id != company_id:
+            raise HTTPException(status_code=422, detail="Contact must belong to the selected company")
+    return company_id
+
+
 def _deal_event_data(deal: Deal) -> dict:
     return {"id": deal.id, "title": deal.title, "amount": str(deal.amount), "currency": deal.currency,
-            "stage_id": deal.stage_id, "lead_id": deal.lead_id, "owner_user_id": deal.owner_user_id}
+            "stage_id": deal.stage_id, "lead_id": deal.lead_id, "owner_user_id": deal.owner_user_id,
+            "company_id": deal.company_id, "contact_id": deal.contact_id}
 
 
 @router.get("/pipeline/stages", response_model=list[StageRead])
@@ -39,13 +62,15 @@ def list_deals(stage_id: uuid.UUID | None = None, search: str | None = Query(def
 
 
 def _validate_refs(db: Session, workspace_id: uuid.UUID, stage_id: uuid.UUID,
-                   lead_id: uuid.UUID | None, owner_id: uuid.UUID | None):
+                   lead_id: uuid.UUID | None, owner_id: uuid.UUID | None,
+                   company_id: uuid.UUID | None, contact_id: uuid.UUID | None):
     stage = db.scalar(select(PipelineStage).where(PipelineStage.id == stage_id,
                                                   PipelineStage.workspace_id == workspace_id))
     if stage is None:
         raise HTTPException(status_code=422, detail="Pipeline stage is not in this workspace")
     if lead_id and db.scalar(select(Lead.id).where(Lead.id == lead_id, Lead.workspace_id == workspace_id)) is None:
         raise HTTPException(status_code=422, detail="Lead is not in this workspace")
+    _validate_customer_refs(db, workspace_id, company_id, contact_id)
     if owner_id and db.scalar(select(Membership.id).where(
         Membership.user_id == owner_id, Membership.workspace_id == workspace_id)) is None:
         raise HTTPException(status_code=422, detail="Deal owner must belong to this workspace")
@@ -55,8 +80,10 @@ def _validate_refs(db: Session, workspace_id: uuid.UUID, stage_id: uuid.UUID,
 def create_deal(payload: DealCreate, user: User = Depends(get_current_user),
                 membership: Membership = Depends(require_roles("owner", "admin", "member")),
                 db: Session = Depends(get_db)):
-    _validate_refs(db, membership.workspace_id, payload.stage_id, payload.lead_id, payload.owner_user_id)
-    deal = Deal(**payload.model_dump(), workspace_id=membership.workspace_id, created_by_user_id=user.id)
+    _validate_refs(db, membership.workspace_id, payload.stage_id, payload.lead_id, payload.owner_user_id, payload.company_id, payload.contact_id)
+    deal_data = payload.model_dump()
+    deal_data["company_id"] = _validate_customer_refs(db, membership.workspace_id, payload.company_id, payload.contact_id)
+    deal = Deal(**deal_data, workspace_id=membership.workspace_id, created_by_user_id=user.id)
     db.add(deal); db.flush()
     db.add(Activity(workspace_id=membership.workspace_id, actor_user_id=user.id, entity_type="deal",
                     entity_id=deal.id, action="created", summary=f"Created deal {deal.title}"))
@@ -76,7 +103,11 @@ def update_deal(deal_id: uuid.UUID, payload: DealUpdate, user: User = Depends(ge
     stage_id = changes.get("stage_id", deal.stage_id)
     lead_id = changes.get("lead_id", deal.lead_id)
     owner_id = changes.get("owner_user_id", deal.owner_user_id)
-    _validate_refs(db, membership.workspace_id, stage_id, lead_id, owner_id)
+    company_id = changes.get("company_id", deal.company_id)
+    contact_id = changes.get("contact_id", deal.contact_id)
+    _validate_refs(db, membership.workspace_id, stage_id, lead_id, owner_id, company_id, contact_id)
+    if "company_id" in changes or "contact_id" in changes:
+        changes["company_id"] = _validate_customer_refs(db, membership.workspace_id, company_id, contact_id)
     previous_stage = deal.stage_id
     for field, value in changes.items():
         setattr(deal, field, value)

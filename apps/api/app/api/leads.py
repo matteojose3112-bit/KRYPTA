@@ -6,6 +6,8 @@ from app.db.session import get_db
 from app.deps.auth import get_current_membership, get_current_user, require_roles
 from app.models.activity import Activity
 from app.models.campaign import Campaign
+from app.models.company import Company
+from app.models.contact import Contact
 from app.models.lead import Lead
 from app.models.membership import Membership
 from app.models.user import User
@@ -21,6 +23,26 @@ def _ensure_workspace_member(db: Session, workspace_id: uuid.UUID, user_id: uuid
         raise HTTPException(status_code=422, detail="Assigned user must belong to this workspace")
 
 
+def _validate_customer_refs(db: Session, workspace_id: uuid.UUID, company_id: uuid.UUID | None,
+                            contact_id: uuid.UUID | None) -> uuid.UUID | None:
+    company = db.scalar(select(Company).where(
+        Company.id == company_id, Company.workspace_id == workspace_id
+    )) if company_id else None
+    if company_id and company is None:
+        raise HTTPException(status_code=422, detail="Company must belong to this workspace")
+    contact = db.scalar(select(Contact).where(
+        Contact.id == contact_id, Contact.workspace_id == workspace_id
+    )) if contact_id else None
+    if contact_id and contact is None:
+        raise HTTPException(status_code=422, detail="Contact must belong to this workspace")
+    if contact:
+        if company_id is None:
+            return contact.company_id
+        if contact.company_id != company_id:
+            raise HTTPException(status_code=422, detail="Contact must belong to the selected company")
+    return company_id
+
+
 def _activity(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, lead: Lead,
               action: str, summary: str, details: dict | None = None) -> None:
     db.add(Activity(workspace_id=workspace_id, actor_user_id=actor_id, entity_type="lead",
@@ -30,7 +52,8 @@ def _activity(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, lead: L
 def _lead_event_data(lead: Lead) -> dict:
     return {"id": lead.id, "first_name": lead.first_name, "last_name": lead.last_name, "email": lead.email,
             "company": lead.company, "source": lead.source, "status": lead.status,
-            "assigned_to_user_id": lead.assigned_to_user_id, "campaign_id": lead.campaign_id}
+            "assigned_to_user_id": lead.assigned_to_user_id, "campaign_id": lead.campaign_id,
+            "company_id": lead.company_id, "contact_id": lead.contact_id}
 
 
 @router.get("", response_model=list[LeadRead])
@@ -58,9 +81,12 @@ def create_lead(payload: LeadCreate, user: User = Depends(get_current_user),
                 membership: Membership = Depends(require_roles("owner", "admin", "member")),
                 db: Session = Depends(get_db)) -> Lead:
     _ensure_workspace_member(db, membership.workspace_id, payload.assigned_to_user_id)
+    customer_company_id = _validate_customer_refs(db, membership.workspace_id, payload.company_id, payload.contact_id)
     if payload.campaign_id and db.scalar(select(Campaign.id).where(Campaign.id == payload.campaign_id, Campaign.workspace_id == membership.workspace_id)) is None:
         raise HTTPException(status_code=422, detail="Campaign must belong to this workspace")
-    lead = Lead(**payload.model_dump(), workspace_id=membership.workspace_id, created_by_user_id=user.id)
+    lead_data = payload.model_dump()
+    lead_data["company_id"] = customer_company_id
+    lead = Lead(**lead_data, workspace_id=membership.workspace_id, created_by_user_id=user.id)
     db.add(lead)
     db.flush()
     _activity(db, membership.workspace_id, user.id, lead, "created", f"Created lead {lead.first_name} {lead.last_name}")
@@ -91,6 +117,10 @@ def update_lead(lead_id: uuid.UUID, payload: LeadUpdate, user: User = Depends(ge
         _ensure_workspace_member(db, membership.workspace_id, changes["assigned_to_user_id"])
     if changes.get("campaign_id") and db.scalar(select(Campaign.id).where(Campaign.id == changes["campaign_id"], Campaign.workspace_id == membership.workspace_id)) is None:
         raise HTTPException(status_code=422, detail="Campaign must belong to this workspace")
+    customer_company_id = _validate_customer_refs(db, membership.workspace_id,
+        changes.get("company_id", lead.company_id), changes.get("contact_id", lead.contact_id))
+    if "company_id" in changes or "contact_id" in changes:
+        changes["company_id"] = customer_company_id
     previous_status = lead.status
     before = {key: str(getattr(lead, key)) if getattr(lead, key) is not None else None for key in changes}
     for field, value in changes.items():

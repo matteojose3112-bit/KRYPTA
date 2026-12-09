@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- Link workspace-scoped company and contact records to leads and deals, validate cross-tenant references, and expose associated identity details and audit activity in customer timelines.
+
+
 All notable changes to KRYPTA are documented here. The format follows Keep a Changelog.
 
 ## [Unreleased]

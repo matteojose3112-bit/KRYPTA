@@ -36,7 +36,8 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [x] Link deals to leads and assign deal owners.
 - [x] Build sales pipeline board and workspace team UI.
 - [x] Add workspace-scoped company and contact records with searchable CRUD, company association, duplicate protection and audit events.
-- [ ] Link companies and contacts throughout leads, deals, tickets, quotes and customer timeline; add merge/deduplication workflows.
+- [x] Link companies and contacts to leads and deals with workspace validation and customer timeline coverage.
+- [ ] Extend company/contact links to tickets and quotes; add merge/deduplication workflows.
 - [ ] Add lead deduplication rules and advanced source attribution.
 - [x] Add HubSpot OAuth authorization with workspace-scoped encrypted token storage.
 - [x] Add automatic access-token refresh and connection status.

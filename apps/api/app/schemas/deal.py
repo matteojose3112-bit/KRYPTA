@@ -19,6 +19,8 @@ class DealCreate(BaseModel):
     currency: str = Field(default="USD", min_length=3, max_length=3, pattern="^[A-Z]{3}$")
     stage_id: uuid.UUID
     lead_id: uuid.UUID | None = None
+    company_id: uuid.UUID | None = None
+    contact_id: uuid.UUID | None = None
     owner_user_id: uuid.UUID | None = None
     expected_close_date: date | None = None
     notes: str | None = Field(default=None, max_length=5000)
@@ -30,6 +32,8 @@ class DealUpdate(BaseModel):
     currency: str = Field(default=None, min_length=3, max_length=3, pattern="^[A-Z]{3}$")
     stage_id: uuid.UUID = Field(default=None)
     lead_id: uuid.UUID | None = None
+    company_id: uuid.UUID | None = None
+    contact_id: uuid.UUID | None = None
     owner_user_id: uuid.UUID | None = None
     expected_close_date: date | None = None
     notes: str | None = Field(default=None, max_length=5000)
@@ -44,6 +48,8 @@ class DealRead(BaseModel):
     currency: str
     stage_id: uuid.UUID
     lead_id: uuid.UUID | None
+    company_id: uuid.UUID | None
+    contact_id: uuid.UUID | None
     owner_user_id: uuid.UUID | None
     created_by_user_id: uuid.UUID
     expected_close_date: date | None
