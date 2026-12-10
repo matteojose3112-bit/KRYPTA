@@ -7,7 +7,7 @@
 - Added per-field HubSpot snapshots: unchanged HubSpot-owned fields can update, blank legacy fields can be filled, and local edits transfer ownership to KRYPTA and are preserved.
 - Updated Integrations UI for queued/running progress, per-object counts and failed-run retry.
 - Kept sync one-way; no outbound writes are enabled.
-- Verified backend field-ownership/migration checkpoint in GitHub Actions run #340: 94 API tests passed; React production build and migrations passed.
+- Verified field-ownership and local-clear regression coverage in GitHub Actions run #349: 94 API tests passed; React production build and migrations passed.
 
 ## Sprint 11 — Completed
 - Delivered workspace-scoped company/contact management and relationships across leads, deals, support tickets and quotes.
