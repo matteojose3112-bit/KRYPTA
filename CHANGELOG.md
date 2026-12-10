@@ -8,6 +8,7 @@
 - Updated Integrations UI for queued/running progress, per-object counts and failed-run retry.
 - Kept sync one-way; no outbound writes are enabled.
 - Added an operational contract documenting imported fields, ownership transitions, recovery behavior and the outbound-sync safety gate.
+- Hardened both HubSpot contact and deal mapping resolution with workspace-scoped local-record lookups; added regression coverage for cross-workspace mapping corruption.
 - Verified field-ownership and local-clear regression coverage in GitHub Actions run #349: 94 API tests passed; React production build and migrations passed.
 
 ## Sprint 11 — Completed
