@@ -27,7 +27,7 @@ The ownership marker is stored with the mapping, so the decision survives worker
 
 - Sync requests enqueue a durable `hubspot.sync` job and return a queued sync-run record.
 - A database constraint permits only one queued/running/retrying HubSpot run per workspace.
-- Contact and deal progress, imported counts, and pagination cursors are persisted. Contact completion is committed before deal import begins.
+- Contact and deal progress, imported counts, and pagination cursors are persisted. Contact completion is committed before deal import begins. Both contact and deal object-map lookups are additionally constrained by the active workspace, so even a corrupted cross-tenant mapping cannot redirect an import into another workspace.
 - The queue applies bounded retries/backoff and moves exhausted jobs to a terminal failed/dead-letter state.
 - Workspace owners and admins can retry failed runs while the HubSpot connection is active.
 - Sync history and progress are workspace-scoped. The Integrations screen refreshes active runs and exposes per-object progress and retry controls.
