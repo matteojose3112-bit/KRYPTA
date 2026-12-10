@@ -192,7 +192,7 @@ def test_hubspot_field_ownership_updates_remote_owned_fields_and_preserves_local
     assert entity.first_name == "Morgana"  # unchanged locally, so HubSpot still owns it
     assert entity.last_name == "Lee"
     assert entity.company == "Locally Chosen Co"  # no snapshot: existing local value wins
-    assert mapping.synced_properties == {"first_name": "Morgana", "last_name": "Lee"}
+    assert mapping.synced_properties == {"first_name": "Morgana", "last_name": "Lee", "company": {"_owner": "local"}}
 
 
 def test_hubspot_field_ownership_fills_blanks_then_yields_to_local_changes():
@@ -215,4 +215,12 @@ def test_hubspot_field_ownership_fills_blanks_then_yields_to_local_changes():
     })
     assert entity.first_name == "Morgan Local"
     assert entity.company == "Orbit Systems"
-    assert mapping.synced_properties == {"company": "Orbit Systems"}
+    assert mapping.synced_properties == {"first_name": {"_owner": "local"}, "company": "Orbit Systems"}
+
+    entity.company = None  # an intentional local clear must not be repopulated
+    _apply_synced_properties(entity, mapping, {
+        "first_name": "Morgan Remote 2", "company": "Orbit Labs 2"
+    })
+    assert entity.first_name == "Morgan Local"
+    assert entity.company is None
+    assert mapping.synced_properties == {"first_name": {"_owner": "local"}, "company": {"_owner": "local"}}
