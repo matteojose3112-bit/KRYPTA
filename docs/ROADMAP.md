@@ -38,12 +38,16 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [x] Add workspace-scoped company and contact records with searchable CRUD, company association, duplicate protection and audit events.
 - [x] Link companies and contacts to leads and deals with workspace validation and customer timeline coverage.
 - [x] Extend company/contact links to support tickets and quotes with workspace-scoped validation.
-- [x] Add workspace-scoped company/contact duplicate candidates and owner/admin merge operations that preserve lead, deal, ticket, quote and contact relationships.\n- [x] Add review UI for duplicate candidates with explicit confirmation and preserved-history explanations.\n- [x] Add merge previews with linked-record counts, field inheritance decisions and blocking conflict checks.
-- [x] Add exact-email lead duplicate detection and owner/admin merges that preserve linked CRM records and activity history.\n- [ ] Expand lead matching with phone-based identity signals and configurable source attribution.
+- [x] Add workspace-scoped company/contact duplicate candidates and owner/admin merge operations that preserve lead, deal, ticket, quote and contact relationships.
+- [x] Add review UI for duplicate candidates with explicit confirmation and preserved-history explanations.
+- [x] Add merge previews with linked-record counts, field inheritance decisions and blocking conflict checks.
+- [x] Add exact-email lead duplicate detection and owner/admin merges that preserve linked CRM records and activity history.
+- [ ] Expand lead matching with phone-based identity signals and configurable source attribution.
 - [x] Add HubSpot OAuth authorization with workspace-scoped encrypted token storage.
 - [x] Add automatic access-token refresh and connection status.
 - [x] Import HubSpot contacts and deals with remote-ID mapping, resumable pagination and sync history.
-- [x] Add durable one-way HubSpot sync jobs, bounded retries and resumable import progress.\n- [ ] Add separately scoped outbound sync only after explicit field ownership and conflict policy review.
+- [x] Add durable one-way HubSpot sync jobs, bounded retries and resumable import progress.
+- [ ] Add separately scoped outbound sync only after explicit field ownership and conflict policy review.
 
 ## Sprint 11 — Customer & Company Management
 **Status: Complete — delivered and CI-verified**
@@ -63,7 +67,9 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [x] Prevent concurrent syncs for the same workspace/provider and make sync dispatch idempotent with an active-run database constraint.
 - [x] Add bounded five-attempt retry/backoff, recoverable failure states and owner/admin retry controls.
 - [x] Persist contact/deal import counts and current-object progress; commit contact cursors before deal import so retries resume safely; expose status and retry history.
-- [x] Persist per-field HubSpot snapshots; update fields only while their local values still match the last imported snapshot, fill blank fields on legacy records, and yield ownership permanently to local edits.\n- [x] Show queued/running sync progress in the Integrations UI and allow owners/admins to retry failed runs.\n- [ ] Define and review any future outbound field scopes before enabling bidirectional writes.
+- [x] Persist per-field HubSpot snapshots; update fields only while their local values still match the last imported snapshot, fill blank fields on legacy records, and yield ownership permanently to local edits.
+- [x] Show queued/running sync progress in the Integrations UI and allow owners/admins to retry failed runs.
+- [ ] Define and review any future outbound field scopes before enabling bidirectional writes.
 - [x] Add failure-injection, retry/dead-letter, duplicate-dispatch tests; verify workspace-scoped sync history and run access.
 - [x] Keep one-way import as the only enabled direction until conflict rules and outbound scopes are verified.
 
