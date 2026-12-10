@@ -204,7 +204,7 @@ def _upsert_contacts(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, 
         mapping = db.scalar(select(HubSpotObjectMap).where(
             HubSpotObjectMap.workspace_id == workspace_id, HubSpotObjectMap.object_type == "contact",
             HubSpotObjectMap.remote_id == str(record["id"])))
-        lead = db.get(Lead, mapping.local_id) if mapping else None
+        lead = db.scalar(select(Lead).where(Lead.id == mapping.local_id, Lead.workspace_id == workspace_id)) if mapping else None
         if lead is None:
             lead = db.scalar(select(Lead).where(Lead.workspace_id == workspace_id, Lead.email == email))
         is_new_record = lead is None
@@ -256,7 +256,7 @@ def _upsert_deals(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, tok
         mapping = db.scalar(select(HubSpotObjectMap).where(
             HubSpotObjectMap.workspace_id == workspace_id, HubSpotObjectMap.object_type == "deal",
             HubSpotObjectMap.remote_id == str(record["id"])))
-        deal = db.get(Deal, mapping.local_id) if mapping else None
+        deal = db.scalar(select(Deal).where(Deal.id == mapping.local_id, Deal.workspace_id == workspace_id)) if mapping else None
         is_new_record = deal is None
         remote_stage = remote_stages.get(str(props.get("dealstage")), {})
         label = remote_stage.get("label", "").lower()
