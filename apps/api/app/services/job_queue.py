@@ -63,13 +63,28 @@ def process_next_job(session_factory) -> bool:
                     if connection is None or connection.status != "connected":
                         raise ValueError("HubSpot connection is unavailable; reconnect before retrying")
                     run.status = "running"
+                    run.current_object = "contacts"
                     db.commit()
-                    result = hubspot.sync_workspace(db, connection, workspace_id, uuid.UUID(payload["actor_id"]))
+
+                    def record_progress(object_type, imported, skipped):
+                        current = db.get(IntegrationSyncRun, uuid.UUID(payload["run_id"]))
+                        if object_type == "contacts":
+                            current.contacts_imported += imported
+                            current.current_object = "deals"
+                        else:
+                            current.deals_imported += imported
+                            current.current_object = None
+                        current.imported_count = current.contacts_imported + current.deals_imported
+                        current.skipped_count += skipped
+
+                    result = hubspot.sync_workspace(
+                        db, connection, workspace_id, uuid.UUID(payload["actor_id"]),
+                        progress_callback=record_progress)
                     run = db.get(IntegrationSyncRun, uuid.UUID(payload["run_id"]))
                     run.status = "success"
-                    run.imported_count = result["contacts_imported"] + result["deals_imported"]
-                    run.skipped_count = result["skipped"]
+                    run.imported_count = run.contacts_imported + run.deals_imported
                     run.error_message = None
+                    run.current_object = None
                     run.completed_at = datetime.now(timezone.utc)
                     db.commit()
         else:

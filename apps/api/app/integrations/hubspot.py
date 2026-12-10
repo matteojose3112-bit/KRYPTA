@@ -277,12 +277,18 @@ def _upsert_deals(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, tok
 
 
 def sync_workspace(db: Session, connection: HubSpotConnection, workspace_id: uuid.UUID,
-                   actor_id: uuid.UUID) -> dict:
+                   actor_id: uuid.UUID, progress_callback=None) -> dict:
     token = get_access_token(db, connection)
     contacts_imported, contacts_skipped, connection.contacts_after = _upsert_contacts(
         db, workspace_id, actor_id, token, connection.contacts_after)
+    if progress_callback:
+        progress_callback("contacts", contacts_imported, contacts_skipped)
+    db.commit()
+
     deals_imported, deals_skipped, connection.deals_after = _upsert_deals(
         db, workspace_id, actor_id, token, connection.deals_after)
+    if progress_callback:
+        progress_callback("deals", deals_imported, deals_skipped)
     connection.last_sync_at = datetime.now(timezone.utc)
     connection.status = "connected"
     db.commit()

@@ -129,3 +129,48 @@ def test_hubspot_sync_dispatch_is_idempotent_while_active(client):
         jobs = db.query(BackgroundJob).filter(BackgroundJob.job_type == "hubspot.sync").all()
         assert len(jobs) == 1
         assert jobs[0].status == "pending"
+
+
+
+def test_hubspot_sync_failure_is_dead_lettered_and_owner_can_retry(client, monkeypatch):
+    import uuid
+    from datetime import datetime, timedelta, timezone
+    from app.models.hubspot_connection import HubSpotConnection
+    from app.models.background_job import BackgroundJob
+    from app.integrations import hubspot
+    from app.services.job_queue import process_next_job
+
+    workspace_id = uuid.UUID(client.owner["active_workspace_id"])
+    with client.db_session_factory() as db:
+        db.add(HubSpotConnection(
+            workspace_id=workspace_id, portal_id="12345",
+            access_token_encrypted="test-access", refresh_token_encrypted="test-refresh",
+            expires_at=datetime.now(timezone.utc) + timedelta(minutes=20),
+            scopes="crm.objects.contacts.read crm.objects.deals.read", status="connected"
+        ))
+        db.commit()
+
+    monkeypatch.setattr(hubspot, "sync_workspace", lambda *args, **kwargs: (_ for _ in ()).throw(
+        hubspot.HubSpotError("temporary provider failure")))
+    queued = client.post("/api/v1/integrations/hubspot/sync")
+    assert queued.status_code == 202
+    run_id = queued.json()["id"]
+
+    with client.db_session_factory() as db:
+        job = db.query(BackgroundJob).filter(BackgroundJob.job_type == "hubspot.sync").one()
+        job.max_attempts = 1
+        db.commit()
+
+    assert process_next_job(client.db_session_factory) is True
+    history = client.get("/api/v1/integrations/hubspot/sync-runs").json()
+    assert history[0]["id"] == run_id
+    assert history[0]["status"] == "failed"
+    assert "temporary provider failure" in history[0]["error_message"]
+
+    retry = client.post(f"/api/v1/integrations/hubspot/sync-runs/{run_id}/retry")
+    assert retry.status_code == 202, retry.text
+    assert retry.json()["status"] == "queued"
+    with client.db_session_factory() as db:
+        jobs = db.query(BackgroundJob).filter(BackgroundJob.job_type == "hubspot.sync").all()
+        assert len(jobs) == 2
+        assert sum(job.status == "pending" for job in jobs) == 1

@@ -42,6 +42,9 @@ class SyncRunRead(BaseModel):
     status: str
     imported_count: int
     skipped_count: int
+    contacts_imported: int = 0
+    deals_imported: int = 0
+    current_object: str | None = None
     error_message: str | None
     started_at: datetime
     completed_at: datetime | None
