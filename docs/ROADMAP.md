@@ -73,6 +73,7 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [ ] Define and review any future outbound field scopes before enabling bidirectional writes.
 - [x] Add failure-injection, retry/dead-letter, duplicate-dispatch tests; verify workspace-scoped sync history and run access.
 - [x] Keep one-way import as the only enabled direction until conflict rules and outbound scopes are verified.
+- [x] Document the HubSpot import field map, ownership contract, recovery behavior and explicit outbound-sync exclusions in docs/integrations/hubspot-sync.md.
 
 ## Phase 3 — Workflow and communication automation
 **Status: Durable CRM automation queue and manual Gmail communication delivered; automated follow-up sequences remain planned**
