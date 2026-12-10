@@ -1,3 +1,4 @@
+from sqlalchemy import select
 from cryptography.fernet import Fernet
 from app.core.config import settings
 from app.integrations import hubspot
@@ -224,3 +225,61 @@ def test_hubspot_field_ownership_fills_blanks_then_yields_to_local_changes():
     assert entity.first_name == "Morgan Local"
     assert entity.company is None
     assert mapping.synced_properties == {"first_name": {"_owner": "local"}, "company": {"_owner": "local"}}
+
+
+def test_hubspot_contact_mapping_cannot_mutate_another_workspaces_lead(client, monkeypatch):
+    import uuid
+    from app.models.lead import Lead
+    from app.models.hubspot_connection import HubSpotObjectMap
+    from app.integrations import hubspot
+
+    foreign = client.post("/api/v1/auth/register", json={
+        "email": "foreign-owner@example.com", "full_name": "Foreign Owner",
+        "password": "Foreign-Password-123", "workspace_name": "Foreign Workspace"
+    })
+    assert foreign.status_code == 201
+    foreign_auth = foreign.json()
+    foreign_headers = {
+        "Authorization": f"Bearer {foreign_auth['access_token']}",
+        "X-Workspace-ID": foreign_auth["active_workspace_id"],
+    }
+    created = client.post("/api/v1/leads", headers=foreign_headers, json={
+        "first_name": "Private", "last_name": "Lead",
+        "email": "shared@example.com", "company": "Foreign Company"
+    })
+    assert created.status_code == 201, created.text
+    foreign_lead_id = uuid.UUID(created.json()["id"])
+
+    workspace_id = uuid.UUID(client.owner["active_workspace_id"])
+    actor_id = uuid.UUID(client.owner["user"]["id"])
+    with client.db_session_factory() as db:
+        db.add(HubSpotObjectMap(
+            workspace_id=workspace_id, object_type="contact",
+            remote_id="remote-contact-foreign-map", local_id=foreign_lead_id,
+        ))
+        db.commit()
+
+    monkeypatch.setattr(hubspot, "_pages", lambda *args, **kwargs: ([{
+        "id": "remote-contact-foreign-map",
+        "properties": {
+            "firstname": "Remote", "lastname": "Contact",
+            "email": "shared@example.com", "company": "HubSpot Company",
+        },
+    }], None))
+
+    with client.db_session_factory() as db:
+        imported, skipped, cursor = hubspot._upsert_contacts(
+            db, workspace_id, actor_id, "mock-token", None
+        )
+        db.commit()
+        assert (imported, skipped, cursor) == (1, 0, None)
+
+    with client.db_session_factory() as db:
+        foreign_lead = db.get(Lead, foreign_lead_id)
+        assert foreign_lead.first_name == "Private"
+        assert foreign_lead.company == "Foreign Company"
+        local_lead = db.scalar(select(Lead).where(
+            Lead.workspace_id == workspace_id, Lead.email == "shared@example.com"
+        ))
+        assert local_lead is not None
+        assert local_lead.first_name == "Remote"
