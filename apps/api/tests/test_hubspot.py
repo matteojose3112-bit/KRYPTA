@@ -283,3 +283,71 @@ def test_hubspot_contact_mapping_cannot_mutate_another_workspaces_lead(client, m
         ))
         assert local_lead is not None
         assert local_lead.first_name == "Remote"
+
+
+
+def test_hubspot_deal_mapping_cannot_mutate_another_workspaces_deal(client, monkeypatch):
+    import uuid
+    from app.models.deal import Deal
+    from app.models.hubspot_connection import HubSpotObjectMap
+    from app.integrations import hubspot
+
+    foreign = client.post("/api/v1/auth/register", json={
+        "email": "foreign-deal-owner@example.com", "full_name": "Foreign Deal Owner",
+        "password": "Foreign-Deal-Password-123", "workspace_name": "Foreign Deal Workspace"
+    })
+    assert foreign.status_code == 201
+    foreign_auth = foreign.json()
+    foreign_headers = {
+        "Authorization": f"Bearer {foreign_auth['access_token']}",
+        "X-Workspace-ID": foreign_auth["active_workspace_id"],
+    }
+    foreign_stages = client.get("/api/v1/pipeline/stages", headers=foreign_headers)
+    assert foreign_stages.status_code == 200
+    foreign_deal_response = client.post("/api/v1/deals", headers=foreign_headers, json={
+        "title": "Foreign private opportunity", "amount": "7000.00", "currency": "USD",
+        "stage_id": foreign_stages.json()[0]["id"],
+    })
+    assert foreign_deal_response.status_code == 201, foreign_deal_response.text
+    foreign_deal_id = uuid.UUID(foreign_deal_response.json()["id"])
+
+    workspace_id = uuid.UUID(client.owner["active_workspace_id"])
+    actor_id = uuid.UUID(client.owner["user"]["id"])
+    with client.db_session_factory() as db:
+        db.add(HubSpotObjectMap(
+            workspace_id=workspace_id, object_type="deal",
+            remote_id="remote-deal-foreign-map", local_id=foreign_deal_id,
+        ))
+        db.commit()
+
+    monkeypatch.setattr(hubspot, "_pages", lambda *args, **kwargs: ([{
+        "id": "remote-deal-foreign-map",
+        "properties": {
+            "dealname": "Imported local opportunity", "amount": "12000",
+            "dealstage": "stage-qual", "deal_currency_code": "USD",
+            "closedate": None, "hs_lastmodifieddate": "2026-12-10T10:00:00Z",
+        },
+    }], None))
+    monkeypatch.setattr(hubspot, "_hubspot_get", lambda *args, **kwargs: {
+        "results": [{"stages": [{
+            "id": "stage-qual", "label": "Qualification",
+            "metadata": {"probability": "0.1", "isClosed": False},
+        }]}]
+    })
+
+    with client.db_session_factory() as db:
+        imported, skipped, cursor = hubspot._upsert_deals(
+            db, workspace_id, actor_id, "mock-token", None
+        )
+        db.commit()
+        assert (imported, skipped, cursor) == (1, 0, None)
+
+    with client.db_session_factory() as db:
+        foreign_deal = db.get(Deal, foreign_deal_id)
+        assert foreign_deal.title == "Foreign private opportunity"
+        assert str(foreign_deal.amount) == "7000.00"
+        local_deal = db.scalar(select(Deal).where(
+            Deal.workspace_id == workspace_id, Deal.title == "Imported local opportunity"
+        ))
+        assert local_deal is not None
+        assert str(local_deal.amount) == "12000.00"
