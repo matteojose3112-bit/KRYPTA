@@ -4,8 +4,10 @@
 - Moved HubSpot sync dispatch to the durable background worker queue; API requests now return queued sync-run records.
 - Added per-workspace active-run uniqueness, duplicate-dispatch protection, bounded retries/backoff, dead-letter states and owner/admin retry.
 - Persisted per-object contact/deal progress and commit-safe pagination checkpoints so a retry can resume after completed contact import.
-- Kept HubSpot sync one-way; bidirectional writes and conflict resolution remain disabled pending explicit field ownership rules.
-- Verified with GitHub Actions run #335: 92 API tests passed; React production build and Alembic migrations passed.
+- Added per-field HubSpot snapshots: unchanged HubSpot-owned fields can update, blank legacy fields can be filled, and local edits transfer ownership to KRYPTA and are preserved.
+- Updated Integrations UI for queued/running progress, per-object counts and failed-run retry.
+- Kept sync one-way; no outbound writes are enabled.
+- Verified backend field-ownership/migration checkpoint in GitHub Actions run #340: 94 API tests passed; React production build and migrations passed.
 
 ## Sprint 11 — Completed
 - Delivered workspace-scoped company/contact management and relationships across leads, deals, support tickets and quotes.
