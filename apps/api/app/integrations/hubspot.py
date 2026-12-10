@@ -148,6 +148,41 @@ def _pages(path: str, token: str, properties: str, after: str | None = None,
     return results, cursor
 
 
+def _snapshot_value(value):
+    """Convert mapped CRM values into stable JSON-comparable representations."""
+    if isinstance(value, (uuid.UUID, date, datetime, Decimal)):
+        return str(value)
+    return value
+
+
+def _blank(value) -> bool:
+    return value is None or (isinstance(value, str) and not value.strip())
+
+
+def _apply_synced_properties(entity, mapping: HubSpotObjectMap, incoming: dict,
+                             is_new_record: bool = False) -> None:
+    """Update only HubSpot-owned or blank fields; local edits permanently take ownership."""
+    snapshot = dict(mapping.synced_properties or {})
+    for field, incoming_value in incoming.items():
+        current = _snapshot_value(getattr(entity, field))
+        remote = _snapshot_value(incoming_value)
+        if is_new_record:
+            setattr(entity, field, incoming_value)
+            snapshot[field] = remote
+        elif field in snapshot:
+            if current == snapshot[field] or _blank(current):
+                setattr(entity, field, incoming_value)
+                snapshot[field] = remote
+            else:
+                # A user changed this field locally since the previous import.
+                snapshot.pop(field, None)
+        elif _blank(current):
+            # Legacy/unmapped local records only receive data in empty fields.
+            setattr(entity, field, incoming_value)
+            snapshot[field] = remote
+    mapping.synced_properties = snapshot
+
+
 def _upsert_contacts(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, token: str,
                      after: str | None) -> tuple[int, int, str | None]:
     from app.models.lead import Lead
@@ -166,25 +201,24 @@ def _upsert_contacts(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, 
         lead = db.get(Lead, mapping.local_id) if mapping else None
         if lead is None:
             lead = db.scalar(select(Lead).where(Lead.workspace_id == workspace_id, Lead.email == email))
-        if lead is None:
+        is_new_record = lead is None
+        if is_new_record:
             lead = Lead(workspace_id=workspace_id, created_by_user_id=actor_id,
-                        first_name=(props.get("firstname") or "HubSpot").strip()[:80],
-                        last_name=(props.get("lastname") or "Contact").strip()[:80],
-                        email=email, company=(props.get("company") or None)[:160] if props.get("company") else None, source="HubSpot", status="new")
+                        first_name="HubSpot", last_name="Contact", email=email, source="HubSpot", status="new")
             db.add(lead)
             db.flush()
-        else:
-            lead.first_name = (props.get("firstname") or lead.first_name)[:80]
-            lead.last_name = (props.get("lastname") or lead.last_name)[:80]
-            lead.email = email
-            lead.company = (props.get("company") or lead.company)
-            if lead.company:
-                lead.company = lead.company[:160]
         if mapping is None:
             mapping = HubSpotObjectMap(workspace_id=workspace_id, object_type="contact",
                 remote_id=str(record["id"]), local_id=lead.id)
             db.add(mapping)
         mapping.local_id = lead.id
+        incoming = {
+            "first_name": (props.get("firstname") or "").strip()[:80],
+            "last_name": (props.get("lastname") or "").strip()[:80],
+            "email": email,
+            "company": (props.get("company") or "").strip()[:160] or None,
+        }
+        _apply_synced_properties(lead, mapping, incoming, is_new_record=is_new_record)
         mapping.remote_updated_at = props.get("hs_lastmodifieddate")
         mapping.synced_at = datetime.now(timezone.utc)
         imported += 1
@@ -217,6 +251,7 @@ def _upsert_deals(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, tok
             HubSpotObjectMap.workspace_id == workspace_id, HubSpotObjectMap.object_type == "deal",
             HubSpotObjectMap.remote_id == str(record["id"])))
         deal = db.get(Deal, mapping.local_id) if mapping else None
+        is_new_record = deal is None
         remote_stage = remote_stages.get(str(props.get("dealstage")), {})
         label = remote_stage.get("label", "").lower()
         probability = float(remote_stage.get("probability") or 0)
@@ -256,20 +291,24 @@ def _upsert_deals(db: Session, workspace_id: uuid.UUID, actor_id: uuid.UUID, tok
         currency = (props.get("deal_currency_code") or "USD").upper()
         if len(currency) != 3:
             currency = "USD"
-        if deal is None:
+        if is_new_record:
             deal = Deal(workspace_id=workspace_id, created_by_user_id=actor_id, title=title[:180],
                         amount=amount, currency=currency, stage_id=target.id,
                         expected_close_date=close_date, notes="Imported from HubSpot")
             db.add(deal)
             db.flush()
-        else:
-            deal.title, deal.amount, deal.currency = title[:180], amount, currency
-            deal.stage_id, deal.expected_close_date = target.id, close_date
         if mapping is None:
             mapping = HubSpotObjectMap(workspace_id=workspace_id, object_type="deal",
                 remote_id=str(record["id"]), local_id=deal.id)
             db.add(mapping)
         mapping.local_id = deal.id
+        _apply_synced_properties(deal, mapping, {
+            "title": title[:180],
+            "amount": amount,
+            "currency": currency,
+            "stage_id": target.id,
+            "expected_close_date": close_date,
+        }, is_new_record=is_new_record)
         mapping.remote_updated_at = props.get("hs_lastmodifieddate")
         mapping.synced_at = datetime.now(timezone.utc)
         imported += 1
