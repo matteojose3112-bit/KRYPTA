@@ -62,7 +62,7 @@ A phase is complete only when its behavior, tests, documentation and operational
 
 ## Sprint 12 — Integration Reliability & Sync
 **Status: In progress — durable one-way sync, field ownership safeguards and progress UI delivered; CI-verified**
-- [x] Backend checkpoint: GitHub Actions run #340 — 94 API tests passed; React production build and Alembic migrations passed.
+- [x] Backend checkpoint: GitHub Actions run #349 — 94 API tests passed; React production build and Alembic migrations passed, including local field-clear ownership regression coverage.
 - [x] Integrations UI checkpoint: GitHub Actions run #341 — API tests and React production build passed.
 - [x] Move HubSpot imports from request-bound execution into the durable background job system.
 - [x] Prevent concurrent syncs for the same workspace/provider and make sync dispatch idempotent with an active-run database constraint.
