@@ -57,14 +57,15 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [x] Final verification: 90 API tests passed; React build and migrations passed in GitHub Actions run #331.
 
 ## Sprint 12 — Integration Reliability & Sync
-**Status: Started — scope established; implementation in progress**
-- [ ] Move HubSpot imports from request-bound execution into the durable background job system.
-- [ ] Prevent concurrent syncs for the same workspace/provider and make sync dispatch idempotent.
-- [ ] Add bounded retry, backoff, recoverable failure states and owner/admin retry controls.
-- [ ] Persist per-object progress/cursors and expose actionable sync status/history.
+**Status: In progress — durable HubSpot sync foundation delivered and CI-verified**
+- [x] Checkpoint verification: GitHub Actions run #335 — 92 API tests passed; React production build and Alembic migrations passed.
+- [x] Move HubSpot imports from request-bound execution into the durable background job system.
+- [x] Prevent concurrent syncs for the same workspace/provider and make sync dispatch idempotent with an active-run database constraint.
+- [x] Add bounded five-attempt retry/backoff, recoverable failure states and owner/admin retry controls.
+- [x] Persist contact/deal import counts and current-object progress; commit contact cursors before deal import so retries resume safely; expose status and retry history.
 - [ ] Add safe conflict handling and field ownership rules before enabling any bidirectional writes.
-- [ ] Add failure-injection, retry, duplicate-dispatch and workspace-isolation tests.
-- [ ] Keep one-way import as the default until conflict rules and outbound scopes are verified.
+- [x] Add failure-injection, retry/dead-letter, duplicate-dispatch tests; verify workspace-scoped sync history and run access.
+- [x] Keep one-way import as the only enabled direction until conflict rules and outbound scopes are verified.
 
 ## Phase 3 — Workflow and communication automation
 **Status: Durable CRM automation queue and manual Gmail communication delivered; automated follow-up sequences remain planned**

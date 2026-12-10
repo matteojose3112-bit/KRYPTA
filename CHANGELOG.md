@@ -1,7 +1,11 @@
 # Changelog
 
-## Sprint 12 — Started
-- Began the Integration Reliability & Sync sprint. Initial focus is moving HubSpot imports onto the durable worker queue, enforcing idempotent per-workspace sync execution, and adding recoverable retry/conflict handling. No bidirectional writes are enabled by this planning entry.
+## Sprint 12 — In progress
+- Moved HubSpot sync dispatch to the durable background worker queue; API requests now return queued sync-run records.
+- Added per-workspace active-run uniqueness, duplicate-dispatch protection, bounded retries/backoff, dead-letter states and owner/admin retry.
+- Persisted per-object contact/deal progress and commit-safe pagination checkpoints so a retry can resume after completed contact import.
+- Kept HubSpot sync one-way; bidirectional writes and conflict resolution remain disabled pending explicit field ownership rules.
+- Verified with GitHub Actions run #335: 92 API tests passed; React production build and Alembic migrations passed.
 
 ## Sprint 11 — Completed
 - Delivered workspace-scoped company/contact management and relationships across leads, deals, support tickets and quotes.
@@ -18,6 +22,10 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 ## [Unreleased]
 
 ### Added
+- Durable asynchronous HubSpot sync jobs with workspace-level active-run uniqueness and duplicate-dispatch protection.
+- HubSpot sync-run status, per-object imported counts, current-object progress and persisted pagination checkpoints.
+- Bounded retry/backoff, terminal dead-letter state and owner/admin retry for failed HubSpot sync runs.
+- Failure-injection, dead-letter/retry and duplicate-dispatch tests for HubSpot background sync.
 - Normalize company domains (scheme, `www`, path and case), contact phone digits and identity text when generating duplicate candidates; return explainable match bases and confidence scores.\n- Workspace-scoped company and contact management with company profiles, searchable contact records, company association, case-insensitive duplicate protection, audit events and tenant-isolation tests.
 - Alembic migration for companies and contacts, plus a responsive Companies & Contacts workspace screen.
 - Workspace-scoped unified customer timeline API joining lead, deal, quote, ticket and linked campaign audit events, ticket notes, and outbound Gmail send metadata.
