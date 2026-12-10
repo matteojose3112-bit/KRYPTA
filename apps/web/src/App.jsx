@@ -379,10 +379,21 @@ function HubSpotPage({ workspaceId, role }) {
   }
   async function sync(){
     setBusy(true);setError("");setMessage("");
-    try{const r=await apiFetch("/api/v1/integrations/hubspot/sync",{method:"POST"});if(!r.ok)await responseError(r,"HubSpot sync failed.");const result=await r.json();setMessage(`Sync complete: ${result.contacts_imported} contacts and ${result.deals_imported} deals imported; ${result.skipped} skipped.`);await load();}
+    try{const r=await apiFetch("/api/v1/integrations/hubspot/sync",{method:"POST"});if(!r.ok)await responseError(r,"HubSpot sync could not be queued.");const result=await r.json();setMessage(result.status==="queued"||result.status==="running"?"HubSpot sync queued. Live progress will appear below.":"HubSpot sync request accepted.");await load();}
     catch(err){setError(err.message);await load();}
     finally{setBusy(false);}
   }
+  async function retrySync(run){
+    setBusy(true);setError("");setMessage("");
+    try{const r=await apiFetch(`/api/v1/integrations/hubspot/sync-runs/${run.id}/retry`,{method:"POST"});if(!r.ok)await responseError(r,"Unable to retry this sync.");setMessage("HubSpot sync retry queued.");await load();}
+    catch(err){setError(err.message);await load();}
+    finally{setBusy(false);}
+  }
+  useEffect(()=>{
+    if(!runs.some(run=>["queued","running","retrying"].includes(run.status)))return;
+    const timer=window.setInterval(()=>load(),4000);
+    return ()=>window.clearInterval(timer);
+  },[runs,workspaceId]);
   async function disconnect(){
     if(!window.confirm("Disconnect HubSpot from this workspace?"))return;
     setBusy(true);setError("");
@@ -402,7 +413,7 @@ function HubSpotPage({ workspaceId, role }) {
       <p className="demo-note">Initial sync is HubSpot → KRYPTA. It imports contacts and deals; it does not push KRYPTA edits back into HubSpot.</p>
     </article>
     <article className="panel sync-history"><div className="panel-head"><div><p className="eyebrow">SYNC HISTORY</p><h2>Recent synchronization runs</h2></div><button className="filter" onClick={load}>Refresh</button></div>
-      {runs.length===0?<p className="muted">No synchronization runs yet.</p>:<div className="sync-runs">{runs.map(run=><div className="sync-run" key={run.id}><div><strong>{run.object_type}</strong><small>{new Date(run.started_at).toLocaleString()}</small></div><span className={`sync-status ${run.status}`}>{run.status}</span><b>{run.imported_count} imported</b><small>{run.skipped_count} skipped</small>{run.error_message&&<small className="sync-error">{run.error_message}</small>}</div>)}</div>}
+      {runs.length===0?<p className="muted">No synchronization runs yet.</p>:<div className="sync-runs">{runs.map(run=><div className="sync-run" key={run.id}><div><strong>{run.object_type}</strong><small>{new Date(run.started_at).toLocaleString()}</small>{run.current_object&&<small>Importing {run.current_object}…</small>}{(run.contacts_imported||run.deals_imported)&&<small>{run.contacts_imported} contacts · {run.deals_imported} deals processed</small>}</div><span className={`sync-status ${run.status}`}>{run.status}</span><b>{run.imported_count} imported</b><small>{run.skipped_count} skipped</small>{run.error_message&&<small className="sync-error">{run.error_message}</small>}{run.status==="failed"&&canManage&&<button className="filter" disabled={busy} onClick={()=>retrySync(run)}>Retry</button>}</div>)}</div>}
     </article>
   </section>;
 }
