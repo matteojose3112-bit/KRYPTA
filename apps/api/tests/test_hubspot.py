@@ -89,12 +89,43 @@ def test_hubspot_sync_imports_contacts_and_deals_idempotently(client, monkeypatc
                                  "metadata": {"probability": "0.1", "isClosed": False}}]}]
     })
 
+    from app.services.job_queue import process_next_job
     first = client.post("/api/v1/integrations/hubspot/sync")
-    assert first.status_code == 200, first.text
-    assert first.json() == {"contacts_imported": 1, "deals_imported": 1, "skipped": 0}
+    assert first.status_code == 202, first.text
+    assert first.json()["status"] == "queued"
+    assert process_next_job(client.db_session_factory) is True
     second = client.post("/api/v1/integrations/hubspot/sync")
-    assert second.status_code == 200
+    assert second.status_code == 202
+    assert process_next_job(client.db_session_factory) is True
     assert len(client.get("/api/v1/leads").json()) == 1
     assert len(client.get("/api/v1/deals").json()) == 1
-    assert len(client.get("/api/v1/integrations/hubspot/sync-runs").json()) == 2
+    runs = client.get("/api/v1/integrations/hubspot/sync-runs").json()
+    assert len(runs) == 2
+    assert all(run["status"] == "success" for run in runs)
     assert seen_cursors == {"contacts": [None, "next-contacts"], "deals": [None, "next-deals"]}
+
+
+
+def test_hubspot_sync_dispatch_is_idempotent_while_active(client):
+    import uuid
+    from datetime import datetime, timedelta, timezone
+    from app.models.hubspot_connection import HubSpotConnection
+    from app.models.background_job import BackgroundJob
+
+    workspace_id = uuid.UUID(client.owner["active_workspace_id"])
+    with client.db_session_factory() as db:
+        db.add(HubSpotConnection(
+            workspace_id=workspace_id, portal_id="12345",
+            access_token_encrypted="test-access", refresh_token_encrypted="test-refresh",
+            expires_at=datetime.now(timezone.utc) + timedelta(minutes=20),
+            scopes="crm.objects.contacts.read crm.objects.deals.read", status="connected"
+        ))
+        db.commit()
+    first = client.post("/api/v1/integrations/hubspot/sync")
+    second = client.post("/api/v1/integrations/hubspot/sync")
+    assert first.status_code == second.status_code == 202
+    assert first.json()["id"] == second.json()["id"]
+    with client.db_session_factory() as db:
+        jobs = db.query(BackgroundJob).filter(BackgroundJob.job_type == "hubspot.sync").all()
+        assert len(jobs) == 1
+        assert jobs[0].status == "pending"

@@ -5,6 +5,7 @@ from fastapi.responses import RedirectResponse
 import jwt
 from pydantic import BaseModel, Field
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db.session import get_db
@@ -14,6 +15,7 @@ from app.integrations.hubspot import HubSpotError
 from app.models.hubspot_connection import HubSpotConnection, IntegrationSyncRun
 from app.models.membership import Membership
 from app.models.user import User
+from app.services.job_queue import enqueue_job
 
 router = APIRouter(prefix="/integrations/hubspot", tags=["integrations"])
 
@@ -92,35 +94,78 @@ def callback(code: str | None = None, state: str | None = None, error: str | Non
         return RedirectResponse(redirect_base + "?integration=hubspot&status=error", status_code=303)
 
 
-@router.post("/sync", response_model=HubSpotSyncResult)
+@router.post("/sync", response_model=SyncRunRead, status_code=202)
 def sync(user: User = Depends(get_current_user),
          membership: Membership = Depends(require_roles("owner", "admin")),
          db: Session = Depends(get_db)):
-    connection = db.scalar(select(HubSpotConnection).where(
-        HubSpotConnection.workspace_id == membership.workspace_id))
+    workspace_id = membership.workspace_id
+    connection = db.scalar(select(HubSpotConnection).where(HubSpotConnection.workspace_id == workspace_id))
     if connection is None or connection.status != "connected":
         raise HTTPException(status_code=409, detail="Connect HubSpot before starting a sync")
-    run = IntegrationSyncRun(workspace_id=membership.workspace_id, provider="hubspot",
-                             object_type="contacts+deals", status="running")
-    db.add(run); db.commit(); db.refresh(run)
+    active = db.scalar(select(IntegrationSyncRun).where(
+        IntegrationSyncRun.workspace_id == workspace_id,
+        IntegrationSyncRun.provider == "hubspot",
+        IntegrationSyncRun.status.in_({"queued", "running", "retrying"})).order_by(
+            IntegrationSyncRun.started_at.desc()))
+    if active:
+        return active
+    run = IntegrationSyncRun(workspace_id=workspace_id, provider="hubspot",
+                             object_type="contacts+deals", status="queued")
+    db.add(run)
     try:
-        result = hubspot.sync_workspace(db, connection, membership.workspace_id, user.id)
-        run = db.get(IntegrationSyncRun, run.id)
-        run.status = "success"
-        run.imported_count = result["contacts_imported"] + result["deals_imported"]
-        run.skipped_count = result["skipped"]
-        run.completed_at = datetime.now(timezone.utc)
+        db.flush()
+        enqueue_job(db, workspace_id, "hubspot.sync",
+                    {"run_id": str(run.id), "actor_id": str(user.id)},
+                    f"hubspot-sync:{workspace_id}:{run.id}")
         db.commit()
-        return HubSpotSyncResult(**result)
-    except Exception as exc:
+        db.refresh(run)
+        return run
+    except IntegrityError:
         db.rollback()
-        failed = db.get(IntegrationSyncRun, run.id)
-        if failed:
-            failed.status = "failed"
-            failed.error_message = str(exc)[:1000]
-            failed.completed_at = datetime.now(timezone.utc)
-            db.commit()
-        raise HTTPException(status_code=502, detail="HubSpot sync failed. Check connection scopes and sync history.") from exc
+        active = db.scalar(select(IntegrationSyncRun).where(
+            IntegrationSyncRun.workspace_id == workspace_id,
+            IntegrationSyncRun.provider == "hubspot",
+            IntegrationSyncRun.status.in_({"queued", "running", "retrying"})).order_by(
+                IntegrationSyncRun.started_at.desc()))
+        if active:
+            return active
+        raise HTTPException(status_code=409, detail="A HubSpot sync could not be queued; retry shortly")
+
+
+@router.post("/sync-runs/{run_id}/retry", response_model=SyncRunRead, status_code=202)
+def retry_sync(run_id: uuid.UUID,
+               user: User = Depends(get_current_user),
+               membership: Membership = Depends(require_roles("owner", "admin")),
+               db: Session = Depends(get_db)):
+    workspace_id = membership.workspace_id
+    run = db.scalar(select(IntegrationSyncRun).where(
+        IntegrationSyncRun.id == run_id,
+        IntegrationSyncRun.workspace_id == workspace_id,
+        IntegrationSyncRun.provider == "hubspot"))
+    if run is None:
+        raise HTTPException(status_code=404, detail="Sync run not found")
+    if run.status != "failed":
+        raise HTTPException(status_code=409, detail="Only failed sync runs can be retried")
+    connection = db.scalar(select(HubSpotConnection).where(HubSpotConnection.workspace_id == workspace_id))
+    if connection is None or connection.status != "connected":
+        raise HTTPException(status_code=409, detail="Reconnect HubSpot before retrying")
+    active = db.scalar(select(IntegrationSyncRun).where(
+        IntegrationSyncRun.workspace_id == workspace_id,
+        IntegrationSyncRun.provider == "hubspot",
+        IntegrationSyncRun.status.in_({"queued", "running", "retrying"})))
+    if active:
+        raise HTTPException(status_code=409, detail="Another HubSpot sync is already active")
+    run.status, run.error_message, run.completed_at = "queued", None, None
+    try:
+        enqueue_job(db, workspace_id, "hubspot.sync",
+                    {"run_id": str(run.id), "actor_id": str(user.id)},
+                    f"hubspot-sync-retry:{workspace_id}:{run.id}:{uuid.uuid4()}")
+        db.commit()
+        db.refresh(run)
+        return run
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="A HubSpot sync is already active")
 
 
 @router.get("/sync-runs", response_model=list[SyncRunRead])

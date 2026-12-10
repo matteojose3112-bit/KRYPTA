@@ -5,6 +5,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 from app.models.background_job import BackgroundJob
 from app.models.automation import AutomationRun
+from app.models.hubspot_connection import HubSpotConnection, IntegrationSyncRun
 
 
 MAX_ATTEMPTS = 5
@@ -47,6 +48,30 @@ def process_next_job(session_factory) -> bool:
             with session_factory() as db:
                 execute_queued_run(db, workspace_id, uuid.UUID(payload["run_id"]))
                 db.commit()
+        elif job_type == "hubspot.sync":
+            from app.integrations import hubspot
+            with session_factory() as db:
+                run = db.scalar(select(IntegrationSyncRun).where(
+                    IntegrationSyncRun.id == uuid.UUID(payload["run_id"]),
+                    IntegrationSyncRun.workspace_id == workspace_id,
+                    IntegrationSyncRun.provider == "hubspot").with_for_update())
+                if run is None:
+                    raise ValueError("HubSpot sync run no longer exists in this workspace")
+                if run.status != "success":
+                    connection = db.scalar(select(HubSpotConnection).where(
+                        HubSpotConnection.workspace_id == workspace_id))
+                    if connection is None or connection.status != "connected":
+                        raise ValueError("HubSpot connection is unavailable; reconnect before retrying")
+                    run.status = "running"
+                    db.commit()
+                    result = hubspot.sync_workspace(db, connection, workspace_id, uuid.UUID(payload["actor_id"]))
+                    run = db.get(IntegrationSyncRun, uuid.UUID(payload["run_id"]))
+                    run.status = "success"
+                    run.imported_count = result["contacts_imported"] + result["deals_imported"]
+                    run.skipped_count = result["skipped"]
+                    run.error_message = None
+                    run.completed_at = datetime.now(timezone.utc)
+                    db.commit()
         else:
             raise ValueError(f"Unsupported background job type: {job_type}")
     except Exception as exc:
@@ -67,9 +92,23 @@ def process_next_job(session_factory) -> bool:
                 if run and run.status not in {"success", "skipped"}:
                     run.status, run.error_message = "failed", error
                     run.finished_at = datetime.now(timezone.utc)
+            elif job_type == "hubspot.sync" and run_id:
+                run = db.scalar(select(IntegrationSyncRun).where(
+                    IntegrationSyncRun.id == uuid.UUID(run_id),
+                    IntegrationSyncRun.workspace_id == workspace_id))
+                if run and run.status != "success":
+                    run.status, run.error_message = "failed", error
+                    run.completed_at = datetime.now(timezone.utc)
         else:
             job.status, job.last_error = "pending", error
             job.available_at = datetime.now(timezone.utc) + timedelta(seconds=min(900, 2 ** job.attempts * 5))
+            run_id = payload.get("run_id")
+            if job_type == "hubspot.sync" and run_id:
+                run = db.scalar(select(IntegrationSyncRun).where(
+                    IntegrationSyncRun.id == uuid.UUID(run_id),
+                    IntegrationSyncRun.workspace_id == workspace_id))
+                if run and run.status != "success":
+                    run.status, run.error_message = "retrying", error
         db.commit()
     return True
 
