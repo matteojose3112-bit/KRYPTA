@@ -174,3 +174,45 @@ def test_hubspot_sync_failure_is_dead_lettered_and_owner_can_retry(client, monke
         jobs = db.query(BackgroundJob).filter(BackgroundJob.job_type == "hubspot.sync").all()
         assert len(jobs) == 2
         assert sum(job.status == "pending" for job in jobs) == 1
+
+
+def test_hubspot_field_ownership_updates_remote_owned_fields_and_preserves_local_edits():
+    from types import SimpleNamespace
+    from app.integrations.hubspot import _apply_synced_properties
+
+    entity = SimpleNamespace(first_name="Morgan", last_name="Lee", company="Locally Chosen Co")
+    mapping = SimpleNamespace(synced_properties={
+        "first_name": "Morgan", "last_name": "Lee"
+    })
+
+    _apply_synced_properties(entity, mapping, {
+        "first_name": "Morgana", "last_name": "Lee", "company": "HubSpot Company"
+    })
+
+    assert entity.first_name == "Morgana"  # unchanged locally, so HubSpot still owns it
+    assert entity.last_name == "Lee"
+    assert entity.company == "Locally Chosen Co"  # no snapshot: existing local value wins
+    assert mapping.synced_properties == {"first_name": "Morgana", "last_name": "Lee"}
+
+
+def test_hubspot_field_ownership_fills_blanks_then_yields_to_local_changes():
+    from types import SimpleNamespace
+    from app.integrations.hubspot import _apply_synced_properties
+
+    entity = SimpleNamespace(first_name="", company=None)
+    mapping = SimpleNamespace(synced_properties=None)
+
+    _apply_synced_properties(entity, mapping, {
+        "first_name": "Morgan", "company": "Orbit Labs"
+    })
+    assert entity.first_name == "Morgan"
+    assert entity.company == "Orbit Labs"
+    assert mapping.synced_properties == {"first_name": "Morgan", "company": "Orbit Labs"}
+
+    entity.first_name = "Morgan Local"
+    _apply_synced_properties(entity, mapping, {
+        "first_name": "Morgan Remote", "company": "Orbit Systems"
+    })
+    assert entity.first_name == "Morgan Local"
+    assert entity.company == "Orbit Systems"
+    assert mapping.synced_properties == {"company": "Orbit Systems"}
