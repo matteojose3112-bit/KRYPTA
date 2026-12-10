@@ -170,16 +170,22 @@ def _apply_synced_properties(entity, mapping: HubSpotObjectMap, incoming: dict,
             setattr(entity, field, incoming_value)
             snapshot[field] = remote
         elif field in snapshot:
-            if current == snapshot[field] or _blank(current):
+            ownership = snapshot[field]
+            if isinstance(ownership, dict) and ownership.get("_owner") == "local":
+                continue
+            if current == ownership:
                 setattr(entity, field, incoming_value)
                 snapshot[field] = remote
             else:
-                # A user changed this field locally since the previous import.
-                snapshot.pop(field, None)
+                # Preserve local edits, including intentional clears, across all future imports.
+                snapshot[field] = {"_owner": "local"}
         elif _blank(current):
             # Legacy/unmapped local records only receive data in empty fields.
             setattr(entity, field, incoming_value)
             snapshot[field] = remote
+        else:
+            # A populated field on a legacy/unmapped record is locally owned.
+            snapshot[field] = {"_owner": "local"}
     mapping.synced_properties = snapshot
 
 
