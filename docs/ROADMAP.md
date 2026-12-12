@@ -144,8 +144,8 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [x] Complete internal authorization review and tenant-isolation regression tests.
 - [x] Add database-backed rate limits for authentication, recovery and sensitive integration actions.
 - [ ] Add inbound webhook verification, managed secret rotation and data-retention policies before enabling external webhooks.
-- [x] Add a Playwright browser smoke test for registration, lead creation and sign-out.
-- [ ] Expand browser coverage for company/contact management, workspace permissions, email verification and integration failure/retry paths.
+- [x] Add Playwright Chromium browser coverage for registration, lead creation, company/contact management and sign-out.
+- [ ] Expand browser coverage for workspace permissions, email verification and integration failure/retry paths.
 - [x] Add structured logs, API/database/worker health checks, workspace queue metrics and backup/restore/deployment runbooks.
 - [ ] Configure platform-level metrics/alerting and complete a real backup/restore drill.
 - [ ] Configure a transactional email/SMTP provider and verify signup, email verification, password reset and delivery behavior.
