@@ -1,6 +1,6 @@
 # KRYPTA Roadmap
 
-A phase is complete only when its behavior, tests, documentation and operational requirements are in place. Planned items are not claims of existing functionality.
+A phase is complete only when its behavior, tests, documentation and operational requirements are in place. Planned items are not claims of existing functionality. The v1 scope freeze and final launch gates are defined in [docs/MAINTENANCE_BASELINE.md](MAINTENANCE_BASELINE.md).
 
 ## Phase 0 — Product and repository foundation
 **Status: Complete**
