@@ -1,4 +1,8 @@
-from fastapi import FastAPI
+import logging
+import re
+import time
+from uuid import uuid4
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.activities import router as activities_router
 from app.api.auth import router as auth_router
@@ -16,6 +20,10 @@ from app.api.quotes import router as quotes_router
 from app.api.tickets import router as tickets_router
 from app.api.workspaces import router as workspaces_router
 from app.core.config import settings
+from app.core.logging import configure_logging
+
+configure_logging()
+logger = logging.getLogger("krypta.http")
 
 app = FastAPI(title=settings.app_name, description="KRYPTA business operations platform API", version="0.9.0")
 app.add_middleware(
@@ -25,6 +33,35 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "X-Workspace-ID"],
 )
+@app.middleware("http")
+async def request_logging_middleware(request: Request, call_next):
+    supplied_id = request.headers.get("X-Request-ID", "")
+    request_id = supplied_id if re.fullmatch(r"[A-Za-z0-9._-]{1,64}", supplied_id) else str(uuid4())
+    started = time.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:
+        route = getattr(request.scope.get("route"), "path", "unmatched")
+        logger.exception(
+            "http.request.failed",
+            extra={"event": "http.request.failed", "request_id": request_id,
+                   "method": request.method, "route": route, "status_code": 500,
+                   "duration_ms": round((time.perf_counter() - started) * 1000, 2)},
+        )
+        raise
+
+    route = getattr(request.scope.get("route"), "path", "unmatched")
+    duration_ms = round((time.perf_counter() - started) * 1000, 2)
+    logger.info(
+        "http.request.completed",
+        extra={"event": "http.request.completed", "request_id": request_id,
+               "method": request.method, "route": route, "status_code": response.status_code,
+               "duration_ms": duration_ms},
+    )
+    response.headers["X-Request-ID"] = request_id
+    return response
+
+
 for router in (health_router, auth_router, workspaces_router, leads_router, deals_router, activities_router, dashboard_router, integrations_router, gmail_router, automations_router, tickets_router, quotes_router, campaigns_router, customer_timeline_router, customers_router):
     app.include_router(router, prefix=settings.api_v1_prefix)
 
