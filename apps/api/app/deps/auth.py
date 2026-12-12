@@ -46,7 +46,12 @@ def get_current_membership(
 ) -> Membership:
     try:
         payload = decode_access_token(credentials.credentials)
-        workspace_id = x_workspace_id or uuid.UUID(payload["workspace_id"])
+        token_workspace_id = uuid.UUID(payload["workspace_id"])
+        workspace_id = x_workspace_id or token_workspace_id
+        if workspace_id != token_workspace_id:
+            raise HTTPException(status_code=403, detail="Switch workspaces to refresh the session context")
+    except HTTPException:
+        raise
     except Exception:
         raise HTTPException(status_code=401, detail="Invalid workspace context")
     membership = db.scalar(select(Membership).where(
