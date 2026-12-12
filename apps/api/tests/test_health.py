@@ -59,3 +59,20 @@ def test_worker_health_returns_503_without_recent_heartbeat(client) -> None:
     response = client.get("/api/v1/health/worker")
     assert response.status_code == 503
     assert response.json()["detail"] == "No active background worker heartbeat"
+
+
+def test_worker_health_returns_503_when_database_is_unavailable(client) -> None:
+    def unavailable_db():
+        class BrokenSession:
+            def scalar(self, statement):
+                raise SQLAlchemyError("database unavailable")
+        yield BrokenSession()
+
+    original_override = client.app.dependency_overrides[get_db]
+    client.app.dependency_overrides[get_db] = unavailable_db
+    try:
+        response = client.get("/api/v1/health/worker")
+    finally:
+        client.app.dependency_overrides[get_db] = original_override
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Worker health is unavailable because the database is not ready"
