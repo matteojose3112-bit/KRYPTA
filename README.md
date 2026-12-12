@@ -30,8 +30,9 @@ KRYPTA is an integrated business operations and revenue automation platform. It 
 - Sales pipeline UI with stage movement, lead linking, deal owner, amount and expected close date.
 - Durable workspace-scoped job queue for automation execution with event idempotency, worker leases, bounded exponential retries and dead-letter controls.
 - Lead/deal lifecycle events enqueue automation jobs; supported actions include activity logging, lead status updates and lead assignment.
-- HubSpot OAuth authorization, encrypted access/refresh token storage, automatic token refresh, contact/deal import, idempotent remote-ID mapping and sync history.
-- Alembic migrations for CRM data, authentication sessions and one-time tokens, HubSpot integration state, automation definitions/execution history, durable background jobs and customer support tickets.
+- HubSpot OAuth authorization, encrypted access/refresh token storage, automatic token refresh, durable one-way contact/deal import, workspace-scoped remote-ID mapping, field-ownership safeguards, progress tracking and sync history.
+- Gmail OAuth with encrypted tokens, reusable workspace templates, manual plain-text sending and outbound history.
+- Alembic migrations for CRM data, authentication sessions and one-time tokens, HubSpot/Gmail integration state, automation definitions/execution history, durable background jobs and customer support tickets.
 - Pytest API tests and GitHub Actions CI for migrations, tests and production web build.
 
 The overview dashboard now reads workspace-scoped KPIs, pipeline stage values, lead status and recent CRM activity from the configured database. It supports 7-, 30-, 90-day and all-time views; monetary totals are grouped by currency rather than incorrectly combining unlike currencies.
@@ -112,7 +113,7 @@ The Vite app runs at http://localhost:5173 and proxies `/api` to the local API. 
 5. Set `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REDIRECT_URI`, `GMAIL_SCOPES`, and `GMAIL_TOKEN_ENCRYPTION_KEY` in the API environment. Keep the encryption key private and backed up; losing it makes stored Gmail tokens unreadable.
 6. Apply migrations with `alembic upgrade head`, restart the API, sign in as a workspace owner/admin, open Gmail, and connect the Google account.
 
-KRYPTA requests only Gmail send access plus OpenID email identity. Sending is manual and immediate from the Gmail page; templates, attachments, automated sequences and send history are not included yet. Disconnect attempts Google's token revocation and always removes the locally stored credentials.
+KRYPTA requests only Gmail send access plus OpenID email identity. Sending is manual and immediate from the Gmail page. Workspace-scoped reusable templates and outbound send history are implemented; attachments, automated sequences, scheduling and cancellation remain planned. Disconnect attempts Google's token revocation and always removes the locally stored credentials.
 ### Connect HubSpot
 
 1. Create a HubSpot developer app and enable OAuth with contact read and deal read scopes.
@@ -177,7 +178,7 @@ All application routes are under `/api/v1`. Authenticated routes require `Author
 | GET | `/integrations/gmail/history` | List workspace-scoped outbound email history |
 | GET / POST | `/integrations/gmail/templates` | List or save reusable email templates |
 | DELETE | `/integrations/gmail/templates/{id}` | Delete a workspace email template |
-| GET | `/integrations/gmail/history` | Read recent workspace send outcomes (without message bodies) |
+
 | DELETE | `/integrations/gmail/disconnect` | Remove stored Gmail credentials (owner/admin) |
 | GET | `/integrations/hubspot/status` | Read workspace connection status |
 | GET | `/integrations/hubspot/connect` | Create OAuth authorization URL (owner/admin) |
