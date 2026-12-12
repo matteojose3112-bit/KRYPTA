@@ -28,7 +28,9 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 - Added readiness success and database-failure regression tests.
 - Added persistent worker heartbeats, a 60-second worker health endpoint and tests for healthy and stale workers.
 - Added PostgreSQL backup/restore, worker recovery, deployment and rollback procedures in docs/OPERATIONS.md.
-- Remaining Sprint 13 work: authorization/tenant-isolation review, broader endpoint throttling review, browser end-to-end coverage, operational metrics/alerting and staging validation.
+- Added shared database-backed rate limits for registration, HubSpot sync/retry and Gmail manual sends; existing login and recovery limits remain in place. Limits return Retry-After and store HMAC-derived identities rather than raw IP/account identifiers.
+- Added integration rate-limit regression tests.
+- Remaining Sprint 13 work: authorization/tenant-isolation review, browser end-to-end coverage, operational metrics/alerting and staging validation.
 
 ## [Unreleased]
 
