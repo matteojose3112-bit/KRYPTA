@@ -3,7 +3,7 @@ import hmac
 from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -25,6 +25,7 @@ def enforce_rate_limit(
         hashlib.sha256,
     ).hexdigest()
     now = datetime.now(timezone.utc)
+    db.execute(delete(AuthAttempt).where(AuthAttempt.attempted_at < now - timedelta(days=2)))
     count = db.scalar(select(func.count(AuthAttempt.id)).where(
         AuthAttempt.bucket_key == bucket,
         AuthAttempt.attempted_at >= now - window,
