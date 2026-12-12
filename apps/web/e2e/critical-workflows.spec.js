@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("new user can register, create a lead, and sign out", async ({ page }) => {
   const unique = Date.now();
-  const email = `e2e-${unique}@example.test`;
+  const email = `e2e-${unique}@example.com`;
 
   page.on("pageerror", error => console.error("Browser page error:", error.message));
   page.on("requestfailed", request => console.error("Browser request failed:", request.url(), request.failure()?.errorText));
