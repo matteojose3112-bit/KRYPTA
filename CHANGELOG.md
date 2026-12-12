@@ -1,3 +1,18 @@
+## 2026-12-12 — Render staging preparation
+
+### Added
+- Added a Render Blueprint for an isolated KRYPTA staging PostgreSQL database, API/web service and separate background worker.
+- API now serves the built React/Vite app from the same origin, avoiding cross-origin API configuration for the staging frontend.
+- Normalized Render PostgreSQL connection strings to the installed psycopg 3 SQLAlchemy driver.
+- Added regression tests for both `postgres://` and `postgresql://` connection URL formats.
+
+### Deployment status
+- Blueprint is committed for planning and review only. It has not been approved or applied; no KRYPTA hosting resources have been created.
+- The staging worker uses a paid Render Starter plan. The free PostgreSQL option is temporary (30-day expiry), and the free API can sleep when idle.
+- SMTP delivery, email verification, OAuth redirect configuration, external monitoring and backup/restore drills remain launch gates.
+
+---
+
 # Changelog
 
 ## Sprint 12 — Completed
