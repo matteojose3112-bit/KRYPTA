@@ -24,7 +24,7 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [x] Add API tests for authentication, role permissions, tenant isolation and CRM flows.
 - [x] Add rotating refresh tokens in HttpOnly cookies and database-backed session revocation.
 - [x] Add one-time email verification and password reset tokens with expiry.
-- [x] Add database-backed login throttling by IP and normalized account identifier.
+- [x] Add shared database-backed throttling for login, registration, recovery, verification resend and sensitive integration actions.
 - [x] Add production configuration guards for HTTPS, JWT strength, SMTP and mandatory email verification.
 - [x] Add structured JSON request/worker logging and request correlation.
 - [x] Configure weekly Dependabot updates for Python, npm and GitHub Actions dependencies.
@@ -82,7 +82,7 @@ A phase is complete only when its behavior, tests, documentation and operational
 
 
 ## Sprint 13 — Production Readiness & Observability
-**Status: In progress — planning and implementation started**
+**Status: In progress — core observability, abuse controls and internal security hardening delivered; external launch gates remain**
 - [x] Add structured JSON request and worker logging; API request IDs are validated, returned in responses and exposed through CORS. Logs use route templates and omit query strings, headers and bodies.
 - [x] Add database-backed limits for login, password recovery, verification resend, registration, HubSpot sync/retry and manual Gmail sends, with Retry-After responses.
 - [x] Complete an internal authorization/tenant-isolation route review; document role policy and residual independent-review gates in docs/SECURITY_REVIEW.md.
