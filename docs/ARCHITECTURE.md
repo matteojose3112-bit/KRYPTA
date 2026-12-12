@@ -51,6 +51,7 @@ External providers:
 - **Campaign:** workspace marketing activity with UTM metadata, spend and lead/deal attribution.
 - **Activity and customer timeline:** workspace-scoped CRM events, support notes and outbound email metadata.
 - **Background job:** durable automation or integration work with idempotency key, lease, retry state and execution metadata.
+- **Worker heartbeat:** per-process status and last check-in timestamp used to detect stale or stopped workers.
 - **HubSpot connection and object map:** encrypted per-workspace OAuth credentials plus workspace-scoped remote-ID mappings and per-field import snapshots.
 - **Gmail connection, template and send record:** encrypted per-workspace OAuth credentials, reusable templates and outbound metadata without stored message bodies.
 
@@ -75,12 +76,13 @@ The browser stores only the short-lived KRYPTA access token in session storage; 
 - **API layer:** validation, authentication, authorization and HTTP contracts.
 - **Domain layer:** business rules for CRM, sales, customers, support, quotes, campaigns and reporting.
 - **Integration adapters:** provider authentication, API clients, normalization and error mapping.
-- **Automation and worker layer:** durable event processing, retries, dead-letter handling and integration sync.
+- **Automation and worker layer:** durable event processing, retries, dead-letter handling, integration sync and persisted worker heartbeats.
 - **Persistence:** PostgreSQL schema, Alembic migrations and workspace-scoped query boundaries.
 
 ## API conventions
 
 - Prefix application endpoints with `/api/v1`.
+- Expose separate API liveness, database readiness and background-worker health checks.
 - Use JSON request and response bodies.
 - Authenticated endpoints use bearer tokens.
 - Workspace-aware endpoints accept `X-Workspace-ID`, which is checked against membership; the token's workspace is the default.
