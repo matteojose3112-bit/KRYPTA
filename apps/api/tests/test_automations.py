@@ -68,3 +68,23 @@ def test_queue_job_has_idempotency_and_retry_metadata(client):
         assert jobs[0].status == "pending"
         assert jobs[0].max_attempts == 5
         assert jobs[0].idempotency_key
+
+
+def test_operator_queue_metrics_are_workspace_scoped(client):
+    rule = client.post("/api/v1/automations", json={
+        "name": "Queue metrics rule", "trigger_event": "lead.created",
+        "actions": [{"type": "create_activity", "config": {"summary": "Created"}}],
+    })
+    assert rule.status_code == 201
+    lead = client.post("/api/v1/leads", json={
+        "first_name": "Queue", "last_name": "Metric", "email": "queue-metric@example.com",
+    })
+    assert lead.status_code == 201
+
+    metrics = client.get("/api/v1/automations/metrics")
+    assert metrics.status_code == 200
+    assert metrics.json()["queue"]["pending"] == 1
+    assert metrics.json()["queue"]["running"] == 0
+    assert metrics.json()["queue"]["dead"] == 0
+    assert metrics.json()["active_workers"] == 0
+    assert metrics.json()["oldest_pending_at"] is not None
