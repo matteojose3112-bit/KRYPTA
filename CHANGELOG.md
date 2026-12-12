@@ -1,12 +1,13 @@
 # Changelog
 
-## Sprint 12 — In progress
+## Sprint 12 — Completed
 - Moved HubSpot sync dispatch to the durable background worker queue; API requests now return queued sync-run records.
 - Added per-workspace active-run uniqueness, duplicate-dispatch protection, bounded retries/backoff, dead-letter states and owner/admin retry.
 - Persisted per-object contact/deal progress and commit-safe pagination checkpoints so a retry can resume after completed contact import.
 - Added per-field HubSpot snapshots: unchanged HubSpot-owned fields can update, blank legacy fields can be filled, and local edits transfer ownership to KRYPTA and are preserved.
 - Updated Integrations UI for queued/running progress, per-object counts and failed-run retry.
 - Kept sync one-way; no outbound writes are enabled.
+- Reviewed future outbound-sync safeguards and documented the required object/field allowlists, source-of-truth rules, loop prevention, idempotency, audit, permissions and partial-failure handling. Bidirectional writes remain explicitly deferred.
 - Added an operational contract documenting imported fields, ownership transitions, recovery behavior and the outbound-sync safety gate.
 - Hardened both HubSpot contact and deal mapping resolution with workspace-scoped local-record lookups; added regression coverage for cross-workspace mapping corruption.
 - Verified field-ownership and local-clear regression coverage in GitHub Actions run #349: 94 API tests passed; React production build and migrations passed.
@@ -17,11 +18,10 @@
 - Verified with GitHub Actions run #331: 90 API tests passed; React production build and migrations passed.
 
 
-## Unreleased
-- Link workspace-scoped company and contact records to leads and deals, validate cross-tenant references, and expose associated identity details and audit activity in customer timelines.
-
-
 All notable changes to KRYPTA are documented here. The format follows Keep a Changelog.
+
+## Sprint 13 — In progress
+- Started production-readiness work: structured request/worker logging, rate limits, authorization review, browser end-to-end coverage, operational health checks and backup/restore runbooks.
 
 ## [Unreleased]
 
@@ -118,4 +118,4 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 - Login throttling is database-backed and shared across API workers.
 - Team members must already have a KRYPTA account before being added to a workspace.
 - HubSpot OAuth connection, encrypted token storage, automatic refresh and one-way contacts/deals import are implemented. Live authorization requires app credentials.
-- Gmail, Zapier and Google Sheets integrations remain planned.
+- Gmail OAuth, reusable templates, manual sending and outbound history are implemented; Zapier webhooks and Google Sheets exports remain planned.
