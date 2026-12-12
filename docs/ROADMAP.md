@@ -84,8 +84,9 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [ ] Complete an authorization and tenant-isolation review across CRM, customer, automation and integration routes.
 - [ ] Add browser end-to-end coverage for registration, verification, workspace permissions, CRM lifecycle and integration failure/retry paths.
 - [x] Add API liveness (`/health`) and database readiness (`/ready`) endpoints with a 503 response when the database probe fails.
-- [ ] Add worker heartbeat/readiness and operational metrics for API and worker processes.
-- [ ] Document PostgreSQL backup/restore and worker recovery drills.
+- [x] Add worker heartbeat persistence and a 60-second liveness endpoint; worker starts, periodic check-ins and graceful shutdown are recorded.
+- [ ] Add broader operational metrics and alerting for API and worker processes.
+- [x] Document PostgreSQL backup/restore, worker recovery, deployment and rollback procedures in docs/OPERATIONS.md.
 - [ ] Prepare staging deployment, secret configuration, rollback and incident runbooks.
 
 ## Phase 3 — Workflow and communication automation
