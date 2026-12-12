@@ -38,3 +38,39 @@ jobs:
           node-version: "20"
       - run: npm install
       - run: npm run build
+
+  web-e2e:
+    name: Browser end-to-end
+    runs-on: ubuntu-latest
+    env:
+      APP_ENV: development
+      DATABASE_URL: sqlite:///./e2e.db
+      JWT_SECRET: e2e-only-secret-that-is-long-enough-for-tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+        working-directory: apps/api
+      - run: alembic upgrade head
+        working-directory: apps/api
+      - run: nohup uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/krypta-api.log 2>&1 &
+        working-directory: apps/api
+      - name: Wait for API readiness
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8000/api/v1/ready; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/krypta-api.log
+          exit 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm install
+        working-directory: apps/web
+      - run: npx playwright install --with-deps chromium
+        working-directory: apps/web
+      - run: npm run test:e2e
+        working-directory: apps/web
