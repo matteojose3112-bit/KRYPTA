@@ -14,7 +14,7 @@ KRYPTA is an integrated business operations and revenue automation platform. It 
 - Short-lived JWT access tokens bound to persistent, revocable sessions.
 - Rotating refresh credentials in HttpOnly cookies; only token hashes are stored in PostgreSQL.
 - One-time email verification and password recovery links with expiry and single-use enforcement.
-- Database-backed login throttling by IP and normalized account identifier.
+- Shared database-backed abuse limits for login, registration, password recovery, verification resend, HubSpot sync/retry and manual Gmail sends.
 - Active session inventory, per-session revocation and sign-out-all controls.
 - Multiple workspaces per user with workspace switching.
 - Workspace memberships and owner, admin, member, and viewer roles.
@@ -28,7 +28,8 @@ KRYPTA is an integrated business operations and revenue automation platform. It 
 - Live dashboard summary API with period filters, pipeline values by currency, lead status, win rate and recent workspace activity.
 - Workspace-specific sales stages and deal CRUD.
 - Sales pipeline UI with stage movement, lead linking, deal owner, amount and expected close date.
-- Durable workspace-scoped job queue for automation execution with event idempotency, worker leases, bounded exponential retries and dead-letter controls.
+- Durable workspace-scoped job queue for automation execution with event idempotency, worker leases, bounded exponential retries, dead-letter controls and persistent worker heartbeat monitoring.
+- Structured JSON API/worker logs with validated request IDs, API liveness/database readiness endpoints and worker health checks.
 - Lead/deal lifecycle events enqueue automation jobs; supported actions include activity logging, lead status updates and lead assignment.
 - HubSpot OAuth authorization, encrypted access/refresh token storage, automatic token refresh, durable one-way contact/deal import, workspace-scoped remote-ID mapping, field-ownership safeguards, progress tracking and sync history.
 - Gmail OAuth with encrypted tokens, reusable workspace templates, manual plain-text sending and outbound history.
