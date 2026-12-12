@@ -79,7 +79,7 @@ A phase is complete only when its behavior, tests, documentation and operational
 
 ## Sprint 13 — Production Readiness & Observability
 **Status: In progress — planning and implementation started**
-- [ ] Add structured request and worker logging with request/job correlation IDs and sensitive-field redaction.
+- [x] Add structured JSON request and worker logging; API request IDs are validated, returned in responses and exposed through CORS. Logs use route templates and omit query strings, headers and bodies.
 - [ ] Add API rate limits for authentication, recovery and integration-sensitive endpoints.
 - [ ] Complete an authorization and tenant-isolation review across CRM, customer, automation and integration routes.
 - [ ] Add browser end-to-end coverage for registration, verification, workspace permissions, CRM lifecycle and integration failure/retry paths.
