@@ -24,7 +24,7 @@ These are the final substantial items before declaring the v1 maintenance baseli
 
 1. **Staging deployment:** provision the API, web client, PostgreSQL and separate worker on the selected hosting platform; configure domains, HTTPS, CORS and secrets.
 2. **Real email delivery:** configure SMTP and test registration verification, password reset and resend behavior end to end.
-3. **Expanded browser suite:** add workspace-switch/role permission, email verification, CRM lifecycle and integration failure/retry browser scenarios.
+3. **Expanded browser suite:** add workspace-switch/role permission, email verification and integration failure/retry browser scenarios. Registration, lead creation and company/contact directory smoke tests are now covered.
 4. **Independent security review:** obtain a review beyond the internal route-by-route assessment; resolve findings before handling real customer data.
 5. **Operational monitoring:** connect structured logs and health/queue metrics to platform dashboards and alerts for API errors, stale workers, queue backlog and dead-letter growth.
 6. **Recovery proof:** perform a PostgreSQL backup and restore drill in a separate recovery environment, and verify the provider encryption keys can be recovered from managed secret storage.
