@@ -213,6 +213,10 @@ This remains an early-stage application, not a security certification. Complete 
 - [Roadmap](docs/ROADMAP.md)
 - [Changelog](CHANGELOG.md)
 
+## Contact
+
+For project inquiries, collaboration, or professional opportunities, contact **Matteo** at [Matteo.jose3112@gmail.com](mailto:Matteo.jose3112@gmail.com).
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
