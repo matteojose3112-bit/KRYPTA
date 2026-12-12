@@ -35,6 +35,8 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 - Added a Playwright Chromium smoke test for browser registration, lead creation and sign-out, plus CI artifact retention for failed browser runs.
 - Verified GitHub Actions run #417: 109 API tests passed, Alembic migrations and React production build passed, and the browser smoke test passed.
 - Added owner/admin workspace queue metrics for pending, running, succeeded and dead jobs, oldest pending timestamp and active worker count; added role and metrics regression tests.
+- Added bounded retention for HMAC-derived rate-limit attempts (two days) and stale worker heartbeats (30 days), with regression tests.
+- Added weekly Dependabot updates for Python, npm and GitHub Actions dependencies, plus a private vulnerability-reporting policy in SECURITY.md.
 - Verified GitHub Actions run #432: 110 API tests passed, two Playwright Chromium browser workflows passed, Alembic migrations passed and the React production build passed.
 - Remaining Sprint 13 work: expanded browser scenarios, platform-level metrics/alerting and staging validation; an independent security review remains a separate launch gate.
 
