@@ -21,7 +21,10 @@
 All notable changes to KRYPTA are documented here. The format follows Keep a Changelog.
 
 ## Sprint 13 — In progress
-- Started production-readiness work: structured request/worker logging, rate limits, authorization review, browser end-to-end coverage, operational health checks and backup/restore runbooks.
+- Added structured JSON logging for API requests and the background worker; request IDs are validated, echoed in responses and exposed to browser clients through CORS.
+- Added regression tests for generated, accepted and rejected request IDs and browser header visibility.
+- Verified GitHub Actions run #373: 100 API tests passed; Alembic migrations and React production build passed.
+- Remaining Sprint 13 work: endpoint rate limits, authorization/tenant-isolation review, browser end-to-end coverage, operational health checks and backup/restore runbooks.
 
 ## [Unreleased]
 
