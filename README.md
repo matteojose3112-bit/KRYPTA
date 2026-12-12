@@ -88,7 +88,9 @@ alembic upgrade head
 uvicorn app.main:app --reload --port 8000
 ```
 
-API health: http://localhost:8000/api/v1/health  
+API liveness: http://localhost:8000/api/v1/health  
+Database readiness: http://localhost:8000/api/v1/ready  
+Worker health: http://localhost:8000/api/v1/health/worker (HTTP 503 until a worker has checked in)  
 Interactive docs: http://localhost:8000/docs
 
 3. In another terminal, start the web client:
@@ -103,6 +105,7 @@ The Vite app runs at http://localhost:5173 and proxies `/api` to the local API. 
 
 4. Start a separate worker from `apps/api` with `python -m app.worker`. Keep it running alongside the API; queued automation rules will wait until a worker is available.
 5. Run backend tests from `apps/api` with `pytest`.
+6. For backup, restore, worker recovery and deployment procedures, see [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ### Connect Gmail
 
