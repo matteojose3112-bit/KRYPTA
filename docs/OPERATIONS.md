@@ -7,7 +7,7 @@ This runbook supports the first staging deployment and routine recovery. KRYPTA 
 - API liveness: GET /api/v1/health confirms the API process responds.
 - API readiness: GET /api/v1/ready confirms the API can execute a database query and returns HTTP 503 when the database is unavailable.
 - Worker health: GET /api/v1/health/worker reports workers with a fresh heartbeat; it returns HTTP 503 if no worker has checked in during the last 60 seconds.
-- API request logs are structured JSON and include a validated request ID. Use the response X-Request-ID to correlate a client report with API logs. Request logs intentionally omit query strings, headers and bodies.
+- API request logs are structured JSON and include a validated request ID. HMAC-derived rate-limit attempt records are pruned after two days; worker heartbeat records older than 30 days are pruned as new workers check in. Use the response X-Request-ID to correlate a client report with API logs. Request logs intentionally omit query strings, headers and bodies.
 - Worker logs include lifecycle and iteration failures. A stale heartbeat indicates a stopped, crashed, or database-disconnected worker; inspect process and database logs before restarting it.
 
 ## PostgreSQL backup
