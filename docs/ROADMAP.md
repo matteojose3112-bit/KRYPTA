@@ -61,7 +61,7 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [x] Final verification: 90 API tests passed; React build and migrations passed in GitHub Actions run #331.
 
 ## Sprint 12 — Integration Reliability & Sync
-**Status: In progress — durable one-way sync, field ownership safeguards and progress UI delivered; CI-verified**
+**Status: Complete — durable one-way sync, field ownership safeguards and progress UI delivered; outbound-sync safety review documented**
 - [x] Backend checkpoint: GitHub Actions run #349 — 94 API tests passed; React production build and Alembic migrations passed, including local field-clear ownership regression coverage.
 - [x] Integrations UI checkpoint: GitHub Actions run #341 — API tests and React production build passed.
 - [x] Move HubSpot imports from request-bound execution into the durable background job system.
@@ -70,11 +70,22 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [x] Persist contact/deal import counts and current-object progress; commit contact cursors before deal import so retries resume safely; expose status and retry history.
 - [x] Persist per-field HubSpot snapshots; update fields only while their local values still match the last imported snapshot, fill blank fields on legacy records, and yield ownership permanently to local edits.
 - [x] Show queued/running sync progress in the Integrations UI and allow owners/admins to retry failed runs.
-- [ ] Define and review any future outbound field scopes before enabling bidirectional writes.
+- [x] Review future outbound-sync requirements and document the required object/field allowlists, source-of-truth rules, loop prevention, idempotency, audit, permission and partial-failure safeguards; keep outbound sync deferred and disabled.
 - [x] Add failure-injection, retry/dead-letter, duplicate-dispatch tests; verify workspace-scoped sync history and run access.
 - [x] Constrain both contact and deal remote-object mapping resolution to the active workspace; add regression tests proving corrupted mappings cannot mutate another workspace's lead or deal.
 - [x] Keep one-way import as the only enabled direction until conflict rules and outbound scopes are verified.
 - [x] Document the HubSpot import field map, ownership contract, recovery behavior and explicit outbound-sync exclusions in docs/integrations/hubspot-sync.md.
+
+
+## Sprint 13 — Production Readiness & Observability
+**Status: In progress — planning and implementation started**
+- [ ] Add structured request and worker logging with request/job correlation IDs and sensitive-field redaction.
+- [ ] Add API rate limits for authentication, recovery and integration-sensitive endpoints.
+- [ ] Complete an authorization and tenant-isolation review across CRM, customer, automation and integration routes.
+- [ ] Add browser end-to-end coverage for registration, verification, workspace permissions, CRM lifecycle and integration failure/retry paths.
+- [ ] Add health/readiness checks and operational metrics for API and worker processes.
+- [ ] Document PostgreSQL backup/restore and worker recovery drills.
+- [ ] Prepare staging deployment, secret configuration, rollback and incident runbooks.
 
 ## Phase 3 — Workflow and communication automation
 **Status: Durable CRM automation queue and manual Gmail communication delivered; automated follow-up sequences remain planned**
