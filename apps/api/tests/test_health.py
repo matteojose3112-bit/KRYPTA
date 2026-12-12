@@ -34,13 +34,12 @@ def test_readiness_check_returns_503_when_database_is_unavailable(client) -> Non
 
         yield BrokenSession()
 
+    original_override = client.app.dependency_overrides[get_db]
     client.app.dependency_overrides[get_db] = unavailable_db
     try:
         response = client.get("/api/v1/ready")
     finally:
-        # Restore the fixture's database override for subsequent tests.
-        from app.db.session import get_db as database_dependency
-        client.app.dependency_overrides[database_dependency] = client.app.dependency_overrides.get(database_dependency)
+        client.app.dependency_overrides[get_db] = original_override
 
     assert response.status_code == 503
     assert response.json()["detail"] == "Database is not ready"
