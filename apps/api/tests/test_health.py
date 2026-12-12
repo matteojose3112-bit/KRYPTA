@@ -76,3 +76,9 @@ def test_worker_health_returns_503_when_database_is_unavailable(client) -> None:
         client.app.dependency_overrides[get_db] = original_override
     assert response.status_code == 503
     assert response.json()["detail"] == "Worker health is unavailable because the database is not ready"
+
+
+def test_unknown_api_route_returns_404_instead_of_spa_fallback(client) -> None:
+    response = client.get("/api/v1/route-that-does-not-exist")
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Not Found"}
