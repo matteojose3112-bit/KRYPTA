@@ -28,7 +28,7 @@ test("new user can register, create a lead, and sign out", async ({ page }) => {
   await page.getByRole("button", { name: /Add lead/ }).click();
   await page.getByLabel("First name").fill("Taylor");
   await page.getByLabel("Last name").fill("Prospect");
-  await page.getByLabel("Email", { exact: true }).fill(`lead-${unique}@example.test`);
+  await page.getByLabel("Email", { exact: true }).fill(`lead-${unique}@example.com`);
   await page.getByRole("button", { name: "Create lead", exact: true }).click();
 
   await expect(page.getByText("Taylor Prospect")).toBeVisible();
