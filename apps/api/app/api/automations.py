@@ -1,7 +1,7 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.deps.auth import get_current_membership, get_current_user, require_roles
@@ -9,6 +9,7 @@ from app.models.automation import Automation, AutomationRun
 from app.models.background_job import BackgroundJob
 from app.models.membership import Membership
 from app.models.user import User
+from app.models.worker_heartbeat import WorkerHeartbeat
 from app.schemas.automation import AutomationCreate, AutomationRead, AutomationRunRead, AutomationUpdate
 from app.services.automation_engine import retry_run
 
@@ -66,6 +67,42 @@ def retry_dead_job(job_id: uuid.UUID, membership: Membership = Depends(require_r
             run.status, run.error_message, run.finished_at = "queued", None, None
     db.commit()
     return {"id": str(job.id), "status": job.status}
+
+
+@router.get("/metrics")
+def queue_metrics(membership: Membership = Depends(require_roles("owner", "admin")),
+                  db: Session = Depends(get_db)):
+    """Return workspace queue depth and recent worker liveness for operators."""
+    grouped = db.execute(
+        select(BackgroundJob.status, func.count(BackgroundJob.id))
+        .where(BackgroundJob.workspace_id == membership.workspace_id)
+        .group_by(BackgroundJob.status)
+    ).all()
+    counts = {state: count for state, count in grouped}
+    oldest_pending = db.scalar(
+        select(func.min(BackgroundJob.created_at)).where(
+            BackgroundJob.workspace_id == membership.workspace_id,
+            BackgroundJob.status == "pending",
+        )
+    )
+    cutoff = datetime.now(timezone.utc) - timedelta(seconds=60)
+    active_workers = db.scalar(
+        select(func.count(WorkerHeartbeat.worker_id)).where(
+            WorkerHeartbeat.status == "running",
+            WorkerHeartbeat.heartbeat_at >= cutoff,
+        )
+    ) or 0
+    return {
+        "workspace_id": str(membership.workspace_id),
+        "queue": {
+            "pending": counts.get("pending", 0),
+            "running": counts.get("running", 0),
+            "succeeded": counts.get("succeeded", 0),
+            "dead": counts.get("dead", 0),
+        },
+        "oldest_pending_at": oldest_pending,
+        "active_workers": active_workers,
+    }
 
 
 @router.patch("/{automation_id}", response_model=AutomationRead)
