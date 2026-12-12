@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main, sprint-1/real-dashboard]
 
+concurrency:
+  group: krypta-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
