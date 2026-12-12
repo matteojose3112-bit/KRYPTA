@@ -46,3 +46,22 @@ def test_member_cannot_manage_roles(client):
                            headers={"Authorization": f"Bearer {switched['access_token']}"},
                            json={"email": "nobody@example.com", "role": "viewer"})
     assert response.status_code == 403
+
+
+def test_workspace_header_cannot_bypass_workspace_session_rotation(client):
+    created = client.post("/api/v1/workspaces", json={"name": "Second Workspace"})
+    assert created.status_code == 201
+    second_workspace_id = created.json()["id"]
+
+    bypass = client.get("/api/v1/leads", headers={"X-Workspace-ID": second_workspace_id})
+    assert bypass.status_code == 403
+
+    switched = client.post("/api/v1/auth/select-workspace", json={
+        "workspace_id": second_workspace_id
+    })
+    assert switched.status_code == 200
+    headers = {
+        "Authorization": f"Bearer {switched.json()['access_token']}",
+        "X-Workspace-ID": second_workspace_id,
+    }
+    assert client.get("/api/v1/leads", headers=headers).status_code == 200
