@@ -63,7 +63,7 @@ External providers:
 - Every authenticated request checks the backing session for revocation and expiry; logout and password reset invalidate sessions immediately.
 - Workspace switching verifies membership, revokes the prior session and issues a new workspace-bound session.
 - Email verification and password recovery use hashed, expiring, single-use tokens delivered through SMTP. Production requires verified email.
-- Workspace-aware API dependencies validate the requested workspace against the user's membership.
+- Workspace-aware API dependencies require the selected workspace to match the workspace-bound access token; switching verifies membership, revokes the prior session and issues a new token.
 - Viewer is read-only; member can edit CRM; admin can manage team membership; owner has full workspace control.
 - CRM queries always constrain by the authorized workspace. Foreign-workspace records are not disclosed.
 - Passwords are hashed with Argon2. JWT signing secret is configured via environment and production mode rejects the development default.
@@ -101,7 +101,7 @@ The browser stores only the short-lived KRYPTA access token in session storage; 
 - Keep access tokens short-lived and bind them to server-side revocable sessions.
 - Rotate refresh credentials and store only token hashes.
 - Use single-use, expiring password reset and email verification tokens.
-- Rate-limit login attempts using shared persistence, not process-local memory.
+- Rate-limit authentication, recovery and integration-sensitive actions using shared database persistence, not process-local memory.
 - Require HTTPS, Secure/HttpOnly refresh cookies and configured email delivery in production.
 - Verify inbound webhook signatures before accepting future webhook integrations.
 - Use least-privilege provider scopes.
