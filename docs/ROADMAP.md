@@ -27,6 +27,8 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [x] Add database-backed login throttling by IP and normalized account identifier.
 - [x] Add production configuration guards for HTTPS, JWT strength, SMTP and mandatory email verification.
 - [x] Add structured JSON request/worker logging and request correlation.
+- [x] Configure weekly Dependabot updates for Python, npm and GitHub Actions dependencies.
+- [x] Add a private vulnerability-reporting policy in SECURITY.md.
 - [x] Complete internal authorization and tenant-isolation route review.
 - [ ] Complete independent security review and expanded browser end-to-end coverage.
 - [x] Add dashboard API tests for persisted KPI calculations, date filters and workspace isolation.
