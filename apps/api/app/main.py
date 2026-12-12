@@ -31,7 +31,8 @@ app.add_middleware(
     allow_origins=settings.allowed_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-Workspace-ID"],
+    allow_headers=["Authorization", "Content-Type", "X-Workspace-ID", "X-Request-ID"],
+    expose_headers=["X-Request-ID"],
 )
 @app.middleware("http")
 async def request_logging_middleware(request: Request, call_next):
