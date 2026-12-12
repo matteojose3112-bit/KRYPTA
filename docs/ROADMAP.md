@@ -26,7 +26,9 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [x] Add one-time email verification and password reset tokens with expiry.
 - [x] Add database-backed login throttling by IP and normalized account identifier.
 - [x] Add production configuration guards for HTTPS, JWT strength, SMTP and mandatory email verification.
-- [ ] Add structured logging, broader independent security review and browser end-to-end test coverage.
+- [x] Add structured JSON request/worker logging and request correlation.
+- [x] Complete internal authorization and tenant-isolation route review.
+- [ ] Complete independent security review and expanded browser end-to-end coverage.
 - [x] Add dashboard API tests for persisted KPI calculations, date filters and workspace isolation.
 
 ## Phase 2 — CRM and revenue workflow
@@ -139,10 +141,13 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [ ] Add timeline coverage for campaign association history, customer identity resolution beyond explicit lead links, and customer-facing communications.
 
 ## Phase 6 — Hardening and launch
-- [ ] Complete authorization review and tenant-isolation tests.
-- [ ] Add rate limits, webhook verification, secret rotation and retention policies.
-- [ ] Add end-to-end tests for critical workflows and integration failures.
-- [ ] Add observability, backups, deployment and rollback runbooks.
+- [x] Complete internal authorization review and tenant-isolation regression tests.
+- [x] Add database-backed rate limits for authentication, recovery and sensitive integration actions.
+- [ ] Add inbound webhook verification, managed secret rotation and data-retention policies before enabling external webhooks.
+- [x] Add a Playwright browser smoke test for registration, lead creation, customer directory and sign-out.
+- [ ] Expand browser end-to-end tests for workspace permissions, email verification and integration failure/retry paths.
+- [x] Add structured logs, API/database/worker health checks, workspace queue metrics and backup/restore/deployment runbooks.
+- [ ] Configure platform-level metrics/alerting and complete a real backup/restore drill.
 - [ ] Configure a transactional email/SMTP provider and verify signup, email verification, password reset and delivery behavior.
 - [ ] Deploy staging on Render and validate production readiness.
 - [ ] Publish user documentation and a clearly labelled demo workspace.
