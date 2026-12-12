@@ -15,7 +15,7 @@ Maintenance mode does not mean production-ready by default. The codebase and CI 
 - HubSpot one-way imports with checkpoints, field ownership safeguards and retries; outbound sync remains disabled.
 - Gmail OAuth, encrypted credentials, manual sends, templates and send history.
 - Structured request/worker logs, request correlation, API liveness/database readiness, worker heartbeats and workspace queue metrics.
-- API tests, migrations, production frontend build and Chromium Playwright smoke coverage in GitHub Actions.
+- API tests (114 passing), migrations, production frontend build and two Chromium Playwright browser workflows in GitHub Actions.
 - Internal authorization/tenant-isolation review, documented operations/security runbooks, private vulnerability reporting and weekly Dependabot updates.
 
 ## Remaining launch gates
