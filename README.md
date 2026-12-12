@@ -211,7 +211,7 @@ This remains an early-stage application, not a security certification. Internal 
 
 A Render Blueprint is provided at [render.yaml](render.yaml). It defines a staging PostgreSQL database, a Python API service that builds and serves the React/Vite frontend from the same origin, and a separate background worker. The API normalizes Render's PostgreSQL connection URL for psycopg 3 and runs Alembic migrations before starting.
 
-The Blueprint is prepared for review; it has **not** been applied and no KRYPTA hosting resources have been created. The worker uses a paid Starter instance; the free staging database is temporary (Render's free PostgreSQL instances expire after 30 days), and the free API may sleep when idle. Review current pricing and the generated Blueprint plan before approval. Configure a real SMTP relay and switch email verification on before testing account recovery or considering production use. Keep OAuth integrations disconnected until their redirect URLs and credentials are configured.
+The Blueprint is configured to deploy only after linked CI checks pass. It is prepared for review; it has **not** been applied and no KRYPTA hosting resources have been created. The worker uses a paid Starter instance; the free staging database is temporary (Render's free PostgreSQL instances expire after 30 days), and the free API may sleep when idle. Review current pricing and the generated Blueprint plan before approval. Configure a real SMTP relay and switch email verification on before testing account recovery or considering production use. Keep OAuth integrations disconnected until their redirect URLs and credentials are configured.
 
 ## Engineering principles
 
