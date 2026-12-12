@@ -5,6 +5,8 @@
 - API now serves the built React/Vite app from the same origin, avoiding cross-origin API configuration for the staging frontend.
 - Normalized Render PostgreSQL connection strings to the installed psycopg 3 SQLAlchemy driver.
 - Added regression tests for both `postgres://` and `postgresql://` connection URL formats.
+- Ensured unknown `/api/v1/*` paths return HTTP 404 rather than the React single-page-app fallback; added a regression test.
+- Standardized the worker's Render auto-deploy trigger field.
 
 ### Deployment status
 - Blueprint is committed for planning and review only. It has not been approved or applied; no KRYPTA hosting resources have been created.
