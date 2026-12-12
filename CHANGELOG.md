@@ -34,7 +34,9 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 - Completed an internal route-by-route authorization/tenant-isolation review and documented the role matrix and residual gates in docs/SECURITY_REVIEW.md.
 - Added a Playwright Chromium smoke test for browser registration, lead creation and sign-out, plus CI artifact retention for failed browser runs.
 - Verified GitHub Actions run #417: 109 API tests passed, Alembic migrations and React production build passed, and the browser smoke test passed.
-- Remaining Sprint 13 work: expanded browser scenarios, operational metrics/alerting and staging validation; an independent security review remains a separate launch gate.
+- Added owner/admin workspace queue metrics for pending, running, succeeded and dead jobs, oldest pending timestamp and active worker count; added role and metrics regression tests.
+- Verified GitHub Actions run #425: 110 API tests passed; Alembic migrations and React production build passed.
+- Remaining Sprint 13 work: expanded browser scenarios, platform-level metrics/alerting and staging validation; an independent security review remains a separate launch gate.
 
 ## [Unreleased]
 
