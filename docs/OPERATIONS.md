@@ -10,6 +10,19 @@ This runbook supports the first staging deployment and routine recovery. KRYPTA 
 - API request logs are structured JSON and include a validated request ID. HMAC-derived rate-limit attempt records are pruned after two days; worker heartbeat records older than 30 days are pruned as new workers check in. Use the response X-Request-ID to correlate a client report with API logs. Request logs intentionally omit query strings, headers and bodies.
 - Worker logs include lifecycle and iteration failures. A stale heartbeat indicates a stopped, crashed, or database-disconnected worker; inspect process and database logs before restarting it.
 
+## Monitoring and alert thresholds
+
+Connect platform metrics and structured logs to the hosting provider's alerting system. These are starter thresholds to tune against real staging traffic, not alerts already provisioned by this repository:
+
+- Page the operator when API readiness remains HTTP 503 for more than one minute.
+- Alert when worker health returns HTTP 503 or the active worker count remains zero for more than one minute.
+- Alert when the workspace queue reports any dead-letter jobs, or when the oldest pending job is older than ten minutes during normal operating hours.
+- Alert on sustained API 5xx responses above 2% over five minutes and investigate elevated p95 response latency.
+- Alert when database connection usage or storage approaches 80% of the provisioned limit.
+- Correlate API errors with X-Request-ID and inspect worker iteration failures before retrying jobs.
+
+The owner/admin endpoint GET /api/v1/automations/metrics exposes workspace queue depth, oldest pending timestamp and active worker count. The public worker health endpoint is suitable for a hosting-platform health probe. Avoid exposing the authenticated queue metrics endpoint as a public health check.
+
 ## PostgreSQL backup
 
 Use a dedicated database role with backup permissions and a protected destination. Never put database passwords in shell history or commit backup files.
