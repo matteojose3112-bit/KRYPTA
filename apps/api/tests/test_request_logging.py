@@ -21,3 +21,9 @@ def test_invalid_request_id_is_replaced(client):
     assert response.status_code == 200
     assert response.headers["X-Request-ID"] != "bad id"
     assert re.fullmatch(r"[0-9a-f-]{36}", response.headers["X-Request-ID"])
+
+
+def test_request_id_is_exposed_to_browser_clients(client):
+    response = client.get("/api/v1/health", headers={"Origin": "http://localhost:5173"})
+    assert response.status_code == 200
+    assert response.headers.get("Access-Control-Expose-Headers") == "X-Request-ID"
