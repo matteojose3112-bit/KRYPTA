@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import RedirectResponse
 import jwt
@@ -18,6 +18,7 @@ from app.models.gmail_send import GmailSend
 from app.models.gmail_template import GmailTemplate
 from app.models.membership import Membership
 from app.models.user import User
+from app.services.rate_limit import enforce_rate_limit
 
 router = APIRouter(prefix="/integrations/gmail", tags=["integrations"])
 
@@ -158,6 +159,7 @@ def send(payload: GmailSendRequest,
     connection = db.scalar(select(GmailConnection).where(GmailConnection.workspace_id == membership.workspace_id))
     if connection is None or connection.status != "connected":
         raise HTTPException(status_code=409, detail="Connect Gmail before sending email")
+    enforce_rate_limit(db, "gmail-send", f"{membership.workspace_id}:{user.id}", 30, timedelta(hours=1), 3600)
     record = GmailSend(
         workspace_id=membership.workspace_id, sent_by_user_id=user.id,
         recipient=str(payload.to), subject=payload.subject.strip(), status="sending",
