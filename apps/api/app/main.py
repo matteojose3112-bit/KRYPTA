@@ -3,7 +3,7 @@ import re
 import time
 from pathlib import Path
 from uuid import uuid4
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
@@ -87,6 +87,8 @@ async def root():
 
 @app.get("/{full_path:path}", include_in_schema=False)
 async def web_app_fallback(full_path: str):
+    if full_path == settings.api_v1_prefix.lstrip("/") or full_path.startswith(settings.api_v1_prefix.lstrip("/") + "/"):
+        raise HTTPException(status_code=404, detail="Not Found")
     index_file = WEB_DIST / "index.html"
     if not index_file.is_file():
         return {"detail": "Not Found"}
