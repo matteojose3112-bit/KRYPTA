@@ -1,9 +1,10 @@
 import logging
 import time
+from app.core.logging import configure_logging
 from app.db.session import SessionLocal
 from app.services.job_queue import process_next_job
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+configure_logging()
 logger = logging.getLogger("krypta.worker")
 
 
