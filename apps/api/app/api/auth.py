@@ -21,6 +21,7 @@ from app.models.membership import Membership
 from app.models.pipeline_stage import PipelineStage
 from app.models.user import User
 from app.models.workspace import Workspace
+from app.services.rate_limit import enforce_rate_limit
 from app.schemas.auth import (AuthResponse, EmailRequest, LoginRequest, RegisterRequest, ResetPasswordRequest,
                               SelectWorkspaceRequest, TokenRequest, UserSummary, WorkspaceSummary)
 
@@ -164,7 +165,9 @@ def _revoke_session(db: Session, session_id: uuid.UUID, user_id: uuid.UUID) -> N
 
 
 @router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
-def register(payload: RegisterRequest, response: Response, db: Session = Depends(get_db)) -> AuthResponse:
+def register(payload: RegisterRequest, request: Request, response: Response, db: Session = Depends(get_db)) -> AuthResponse:
+    ip = request.client.host if request.client else "unknown"
+    enforce_rate_limit(db, "registration", ip, 20, timedelta(hours=1), 3600)
     email = str(payload.email).lower()
     if db.scalar(select(User.id).where(User.email == email)):
         raise HTTPException(status_code=409, detail="An account with this email already exists")
