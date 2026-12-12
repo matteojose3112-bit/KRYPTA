@@ -26,7 +26,9 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 - Verified GitHub Actions run #373: 100 API tests passed; Alembic migrations and React production build passed.
 - Added a database-backed API readiness endpoint (`/api/v1/ready`) that returns 503 when the database probe fails; retained `/api/v1/health` as a process liveness check.
 - Added readiness success and database-failure regression tests.
-- Remaining Sprint 13 work: authorization/tenant-isolation review, broader endpoint throttling review, browser end-to-end coverage, worker heartbeat/metrics and backup/restore runbooks.
+- Added persistent worker heartbeats, a 60-second worker health endpoint and tests for healthy and stale workers.
+- Added PostgreSQL backup/restore, worker recovery, deployment and rollback procedures in docs/OPERATIONS.md.
+- Remaining Sprint 13 work: authorization/tenant-isolation review, broader endpoint throttling review, browser end-to-end coverage, operational metrics/alerting and staging validation.
 
 ## [Unreleased]
 
