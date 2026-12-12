@@ -63,7 +63,12 @@ def test_dashboard_data_is_isolated_by_workspace(client):
     workspace_response = client.post("/api/v1/workspaces", json={"name": "Separate workspace"})
     assert workspace_response.status_code == 201, workspace_response.text
     second_workspace_id = workspace_response.json()["id"]
-    client.headers["X-Workspace-ID"] = second_workspace_id
+    switched = client.post("/api/v1/auth/select-workspace", json={"workspace_id": second_workspace_id})
+    assert switched.status_code == 200
+    client.headers.update({
+        "Authorization": f"Bearer {switched.json()['access_token']}",
+        "X-Workspace-ID": second_workspace_id,
+    })
 
     response = client.get("/api/v1/dashboard/summary?period=all")
     assert response.status_code == 200
@@ -116,7 +121,13 @@ def test_analytics_is_workspace_scoped_and_validates_period(client):
     })
     workspace = client.post("/api/v1/workspaces", json={"name": "Analytics isolation"})
     assert workspace.status_code == 201
-    client.headers["X-Workspace-ID"] = workspace.json()["id"]
+    workspace_id = workspace.json()["id"]
+    switched = client.post("/api/v1/auth/select-workspace", json={"workspace_id": workspace_id})
+    assert switched.status_code == 200
+    client.headers.update({
+        "Authorization": f"Bearer {switched.json()['access_token']}",
+        "X-Workspace-ID": workspace_id,
+    })
 
     response = client.get("/api/v1/dashboard/analytics?period=30d")
     assert response.status_code == 200
