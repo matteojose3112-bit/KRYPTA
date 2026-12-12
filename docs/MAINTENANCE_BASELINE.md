@@ -16,7 +16,7 @@ Maintenance mode does not mean production-ready by default. The codebase and CI 
 - Gmail OAuth, encrypted credentials, manual sends, templates and send history.
 - Structured request/worker logs, request correlation, API liveness/database readiness, worker heartbeats and workspace queue metrics.
 - API tests, migrations, production frontend build and Chromium Playwright smoke coverage in GitHub Actions.
-- Internal authorization/tenant-isolation review and documented operations/security runbooks.
+- Internal authorization/tenant-isolation review, documented operations/security runbooks, private vulnerability reporting and weekly Dependabot updates.
 
 ## Remaining launch gates
 
@@ -46,6 +46,7 @@ These are future product expansions, not blockers for a stable maintenance v1 un
 ## Routine maintenance cadence
 
 - On every change: keep CI green, review the diff and update the changelog/roadmap.
+- Weekly: review and merge safe Dependabot updates after CI passes.
 - Monthly: review dependency/security advisories, failed jobs, rate-limit trends, API errors and stale worker alerts.
 - On the operator-defined backup schedule: verify backup completion and periodically restore to an isolated database.
 - Before each release: apply migrations in staging, run browser smoke tests, verify health checks and record the deployed commit SHA.
