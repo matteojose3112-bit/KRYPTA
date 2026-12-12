@@ -86,7 +86,8 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [ ] Expand browser end-to-end coverage for email verification, workspace permissions, broader CRM lifecycle and integration failure/retry paths.
 - [x] Add API liveness (`/health`) and database readiness (`/ready`) endpoints with a 503 response when the database probe fails.
 - [x] Add worker heartbeat persistence and a 60-second liveness endpoint; worker starts, periodic check-ins and graceful shutdown are recorded.
-- [ ] Add broader operational metrics and alerting for API and worker processes.
+- [x] Add owner/admin workspace queue metrics for pending, running, succeeded and dead jobs, oldest pending timestamp and active worker count.
+- [ ] Add platform-level API metrics, alerting and on-call routing.
 - [x] Document PostgreSQL backup/restore, worker recovery, deployment and rollback procedures in docs/OPERATIONS.md.
 - [ ] Prepare staging deployment, secret configuration, rollback and incident runbooks.
 
