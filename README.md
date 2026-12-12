@@ -223,6 +223,7 @@ This remains an early-stage application, not a security certification. Internal 
 - [Changelog](CHANGELOG.md)
 - [Security review](docs/SECURITY_REVIEW.md)
 - [Operations runbook](docs/OPERATIONS.md)
+- [v1 maintenance baseline](docs/MAINTENANCE_BASELINE.md)
 
 ## Contact
 
