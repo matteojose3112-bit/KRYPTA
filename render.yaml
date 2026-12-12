@@ -1,0 +1,54 @@
+databases:
+  - name: krypta-staging-db
+    databaseName: krypta_staging
+    user: krypta
+    plan: free
+    region: virginia
+
+services:
+  - type: web
+    name: krypta-staging-api
+    runtime: python
+    plan: free
+    region: virginia
+    rootDir: .
+    buildCommand: npm install --prefix apps/web && npm run build --prefix apps/web && pip install -r apps/api/requirements.txt
+    startCommand: cd apps/api && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: APP_ENV
+        value: staging
+      - key: DATABASE_URL
+        fromDatabase:
+          name: krypta-staging-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: REQUIRE_EMAIL_VERIFICATION
+        value: "false"
+      - key: WEB_APP_URL
+        value: https://krypta-staging-api.onrender.com
+      - key: CORS_ORIGINS
+        value: https://krypta-staging-api.onrender.com,http://localhost:5173
+
+  - type: worker
+    name: krypta-staging-worker
+    runtime: python
+    plan: starter
+    region: virginia
+    rootDir: apps/api
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m app.worker
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: APP_ENV
+        value: staging
+      - key: DATABASE_URL
+        fromDatabase:
+          name: krypta-staging-db
+          property: connectionString
