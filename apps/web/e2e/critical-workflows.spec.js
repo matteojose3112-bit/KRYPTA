@@ -57,12 +57,13 @@ test("workspace user can create a company and link a contact", async ({ page }) 
   await page.getByRole("button", { name: "Create record" }).click();
   await expect(page.getByText(companyName)).toBeVisible();
 
-  await page.getByRole("button", { name: /Contacts/ }).click();
+  await page.locator(".companies-tabs button").nth(1).click();
   await page.getByRole("button", { name: /Add contact/ }).click();
   await page.getByLabel("First name").fill("Morgan");
   await page.getByLabel("Last name").fill("Directory");
   await page.getByLabel("Email", { exact: true }).fill(`morgan-${unique}@example.com`);
-  await page.getByLabel("Company", { exact: true }).selectOption({ label: companyName });
+  await expect(page.getByRole("heading", { name: "Create contact" })).toBeVisible();
+  await page.locator("form.companies-form select").first().selectOption({ label: companyName });
   await page.getByRole("button", { name: "Create record" }).click();
   await expect(page.getByText("Morgan Directory")).toBeVisible();
   await expect(page.getByText(companyName)).toBeVisible();
