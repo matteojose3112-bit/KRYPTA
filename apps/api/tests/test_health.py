@@ -1,6 +1,9 @@
+from datetime import datetime, timedelta, timezone
+
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.db.session import get_db
+from app.models.worker_heartbeat import WorkerHeartbeat
 
 
 def test_health_endpoint_returns_ok(client) -> None:
@@ -17,13 +20,8 @@ def test_root_endpoint_identifies_service(client) -> None:
 
 def test_readiness_check_confirms_database_connection(client) -> None:
     response = client.get("/api/v1/ready")
-
     assert response.status_code == 200
-    assert response.json() == {
-        "status": "ready",
-        "service": "krypta-api",
-        "database": "ok",
-    }
+    assert response.json() == {"status": "ready", "service": "krypta-api", "database": "ok"}
 
 
 def test_readiness_check_returns_503_when_database_is_unavailable(client) -> None:
@@ -31,7 +29,6 @@ def test_readiness_check_returns_503_when_database_is_unavailable(client) -> Non
         class BrokenSession:
             def execute(self, statement):
                 raise SQLAlchemyError("database unavailable")
-
         yield BrokenSession()
 
     original_override = client.app.dependency_overrides[get_db]
@@ -40,6 +37,25 @@ def test_readiness_check_returns_503_when_database_is_unavailable(client) -> Non
         response = client.get("/api/v1/ready")
     finally:
         client.app.dependency_overrides[get_db] = original_override
-
     assert response.status_code == 503
     assert response.json()["detail"] == "Database is not ready"
+
+
+def test_worker_health_reports_recent_heartbeat(client) -> None:
+    with client.db_session_factory() as db:
+        db.add(WorkerHeartbeat(worker_id="test-worker", status="running",
+                               heartbeat_at=datetime.now(timezone.utc)))
+        db.commit()
+    response = client.get("/api/v1/health/worker")
+    assert response.status_code == 200
+    assert response.json()["active_workers"] == 1
+
+
+def test_worker_health_returns_503_without_recent_heartbeat(client) -> None:
+    with client.db_session_factory() as db:
+        db.add(WorkerHeartbeat(worker_id="stale-worker", status="running",
+                               heartbeat_at=datetime.now(timezone.utc) - timedelta(minutes=5)))
+        db.commit()
+    response = client.get("/api/v1/health/worker")
+    assert response.status_code == 503
+    assert response.json()["detail"] == "No active background worker heartbeat"
