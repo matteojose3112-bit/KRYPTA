@@ -130,10 +130,13 @@ HubSpot uses its date-versioned OAuth token endpoint. Provider tokens stay on th
 
 ## API overview
 
-All application routes are under `/api/v1`. Authenticated routes require `Authorization: Bearer <token>`. Workspace-aware routes accept an `X-Workspace-ID` header; absent that header, the workspace in the access token is used.
+All application routes are under `/api/v1`. Authenticated routes require `Authorization: Bearer <token>`. Workspace-aware routes accept an `X-Workspace-ID` header only when it matches the workspace bound to the access token. Use the workspace-switch endpoint to change context; it revokes the previous session and issues a new token.
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
+| GET | `/health` | API process liveness check |
+| GET | `/ready` | Database readiness check |
+| GET | `/health/worker` | Background worker heartbeat status |
 | POST | `/auth/register` | Register user, create workspace and owner membership |
 | POST | `/auth/login` | Authenticate and issue access token + refresh cookie |
 | POST | `/auth/refresh` | Rotate refresh cookie and issue a new access token |
@@ -197,11 +200,11 @@ Lead statuses: `new`, `contacted`, `qualified`, `disqualified`. Leads can option
 
 KRYPTA enforces workspace membership on CRM reads and writes, validates cross-workspace references, and hashes passwords with Argon2. Access tokens are short-lived and held in browser session storage. Refresh credentials are random, rotated on use, delivered in HttpOnly cookies, and stored only as SHA-256 hashes. Authenticated requests check the associated session record, so revoked sessions lose access immediately.
 
-Email verification and password recovery use single-use, expiring tokens stored as hashes. Login attempts are throttled in the database by IP and account identifier, so the limit is shared across API workers. Password reset revokes all active sessions. The Account security screen lets a user inspect active sessions and revoke individual sessions or all devices.
+Email verification and password recovery use single-use, expiring tokens stored as hashes. Authentication, registration, password recovery, verification resend, HubSpot sync/retry and manual Gmail sends use shared database-backed rate limits. HMAC-derived identity buckets are stored instead of raw IP/account identifiers. API and worker logs are structured JSON; request IDs are returned in the `X-Request-ID` header. Separate liveness, database readiness and worker heartbeat checks expose service health. Password reset revokes all active sessions. The Account security screen lets a user inspect active sessions and revoke individual sessions or all devices.
 
 Production startup requires a unique JWT secret of at least 32 characters, access tokens no longer than 30 minutes, mandatory email verification, configured SMTP delivery, an HTTPS web URL and HTTPS-only CORS origins. Email delivery is implemented but is not active until a real SMTP relay is configured. Set `APP_ENV=production`, `REQUIRE_EMAIL_VERIFICATION=true`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM_EMAIL`, and the matching `CORS_ORIGINS` / `WEB_APP_URL`. SMTP username/password are optional for relays that do not require authentication. The refresh cookie is Secure and SameSite=None in production for cross-origin deployments; the API validates browser Origin on cookie-based refresh/logout requests. Development uses SameSite=Lax.
 
-This remains an early-stage application, not a security certification. Complete an independent security review, structured audit logging, browser end-to-end tests, backup/restore drills, monitoring and deployment hardening before handling sensitive customer data. Workspace member addition currently supports users who have already registered.
+This remains an early-stage application, not a security certification. Internal route/tenant review is documented in [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md); operational recovery steps are in [docs/OPERATIONS.md](docs/OPERATIONS.md). An independent security review, completed browser end-to-end suite, real staging deployment, alerting and an exercised backup/restore drill remain launch gates before handling sensitive customer data. Workspace member addition currently supports users who have already registered.
 
 ## Engineering principles
 
@@ -217,6 +220,8 @@ This remains an early-stage application, not a security certification. Complete 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Changelog](CHANGELOG.md)
+- [Security review](docs/SECURITY_REVIEW.md)
+- [Operations runbook](docs/OPERATIONS.md)
 
 ## Contact
 
