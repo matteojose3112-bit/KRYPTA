@@ -1,8 +1,11 @@
 import logging
 import re
 import time
+from pathlib import Path
 from uuid import uuid4
 from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.activities import router as activities_router
 from app.api.auth import router as auth_router
@@ -67,6 +70,31 @@ for router in (health_router, auth_router, workspaces_router, leads_router, deal
     app.include_router(router, prefix=settings.api_v1_prefix)
 
 
+WEB_DIST = Path(__file__).resolve().parents[1].parent / "web" / "dist"
+WEB_ASSETS = WEB_DIST / "assets"
+
+if WEB_ASSETS.is_dir():
+    app.mount("/assets", StaticFiles(directory=WEB_ASSETS), name="web-assets")
+
+
 @app.get("/", include_in_schema=False)
-async def root() -> dict[str, str]:
+async def root():
+    index_file = WEB_DIST / "index.html"
+    if index_file.is_file():
+        return FileResponse(index_file)
     return {"name": settings.app_name, "docs": "/docs"}
+
+
+@app.get("/{full_path:path}", include_in_schema=False)
+async def web_app_fallback(full_path: str):
+    index_file = WEB_DIST / "index.html"
+    if not index_file.is_file():
+        return {"detail": "Not Found"}
+    requested_file = (WEB_DIST / full_path).resolve()
+    try:
+        requested_file.relative_to(WEB_DIST.resolve())
+    except ValueError:
+        return FileResponse(index_file)
+    if requested_file.is_file():
+        return FileResponse(requested_file)
+    return FileResponse(index_file)
