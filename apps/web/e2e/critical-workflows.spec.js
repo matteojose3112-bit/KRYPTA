@@ -35,3 +35,35 @@ test("new user can register, create a lead, and sign out", async ({ page }) => {
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Welcome back." })).toBeVisible();
 });
+
+
+test("workspace user can create a company and link a contact", async ({ page }) => {
+  const unique = Date.now();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Create an account" }).click();
+  await page.getByLabel("Full name").fill("KRYPTA Directory User");
+  await page.getByLabel("Workspace name").fill(`Directory Workspace ${unique}`);
+  await page.getByLabel("Email address").fill(`directory-${unique}@example.com`);
+  await page.getByLabel("Password").fill("Directory-Strong-Password-123");
+  await page.getByRole("button", { name: "Create account", exact: true }).click();
+
+  const directoryNav = page.locator("nav .nav-link").filter({ hasText: "Companies & contacts" });
+  await expect(directoryNav).toBeVisible({ timeout: 15000 });
+  await directoryNav.click();
+  await page.getByRole("button", { name: /Add company/ }).click();
+  const companyName = `Northstar E2E ${unique}`;
+  await page.getByLabel("Company name").fill(companyName);
+  await page.getByLabel("Website domain").fill(`northstar-${unique}.example.com`);
+  await page.getByRole("button", { name: "Create record" }).click();
+  await expect(page.getByText(companyName)).toBeVisible();
+
+  await page.getByRole("button", { name: /Contacts/ }).click();
+  await page.getByRole("button", { name: /Add contact/ }).click();
+  await page.getByLabel("First name").fill("Morgan");
+  await page.getByLabel("Last name").fill("Directory");
+  await page.getByLabel("Email", { exact: true }).fill(`morgan-${unique}@example.com`);
+  await page.getByLabel("Company", { exact: true }).selectOption({ label: companyName });
+  await page.getByRole("button", { name: "Create record" }).click();
+  await expect(page.getByText("Morgan Directory")).toBeVisible();
+  await expect(page.getByText(companyName)).toBeVisible();
+});
