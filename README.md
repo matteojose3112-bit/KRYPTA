@@ -224,6 +224,7 @@ This remains an early-stage application, not a security certification. Internal 
 - [Security review](docs/SECURITY_REVIEW.md)
 - [Operations runbook](docs/OPERATIONS.md)
 - [v1 maintenance baseline](docs/MAINTENANCE_BASELINE.md)
+- [Security policy](SECURITY.md)
 
 ## Contact
 
