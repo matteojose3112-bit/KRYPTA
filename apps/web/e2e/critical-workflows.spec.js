@@ -17,8 +17,8 @@ test("new user can register, create a lead, and sign out", async ({ page }) => {
   const registrationResponse = page.waitForResponse(response => response.url().endsWith("/api/v1/auth/register"));
   await page.getByRole("button", { name: "Create account", exact: true }).click();
   const registered = await registrationResponse;
-  expect(registered.status(), await registered.text()).toBe(201);
   const auth = await registered.json();
+  expect(registered.status(), JSON.stringify(auth)).toBe(201);
   expect(auth.access_token).toBeTruthy();
 
   await expect(page.locator(".shell")).toBeVisible({ timeout: 15000 });
