@@ -35,9 +35,16 @@ def readiness_check(db: Session = Depends(get_db)) -> dict[str, str]:
 def worker_health(db: Session = Depends(get_db)) -> dict[str, int | str]:
     """Report whether at least one worker has checked in recently."""
     cutoff = datetime.now(timezone.utc) - WORKER_HEARTBEAT_MAX_AGE
-    count = db.scalar(select(func.count(WorkerHeartbeat.worker_id)).where(
-        WorkerHeartbeat.status == "running", WorkerHeartbeat.heartbeat_at >= cutoff
-    )) or 0
+    try:
+        count = db.scalar(select(func.count(WorkerHeartbeat.worker_id)).where(
+            WorkerHeartbeat.status == "running", WorkerHeartbeat.heartbeat_at >= cutoff
+        )) or 0
+    except SQLAlchemyError as exc:
+        logger.warning("worker.health.database_unavailable", extra={"event": "worker.health.database_unavailable"})
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Worker health is unavailable because the database is not ready",
+        ) from exc
     if count == 0:
         logger.warning("worker.health.degraded", extra={"event": "worker.health.degraded"})
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
