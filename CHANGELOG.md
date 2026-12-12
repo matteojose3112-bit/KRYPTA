@@ -30,7 +30,11 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 - Added PostgreSQL backup/restore, worker recovery, deployment and rollback procedures in docs/OPERATIONS.md.
 - Added shared database-backed rate limits for registration, HubSpot sync/retry and Gmail manual sends; existing login and recovery limits remain in place. Limits return Retry-After and store HMAC-derived identities rather than raw IP/account identifiers.
 - Added integration rate-limit regression tests.
-- Remaining Sprint 13 work: authorization/tenant-isolation review, browser end-to-end coverage, operational metrics/alerting and staging validation.
+- Enforced workspace-bound access-token context: changing X-Workspace-ID alone can no longer bypass the explicit session-rotating workspace switch; added regression coverage and updated dashboard isolation tests.
+- Completed an internal route-by-route authorization/tenant-isolation review and documented the role matrix and residual gates in docs/SECURITY_REVIEW.md.
+- Added a Playwright Chromium smoke test for browser registration, lead creation and sign-out, plus CI artifact retention for failed browser runs.
+- Verified GitHub Actions run #417: 109 API tests passed, Alembic migrations and React production build passed, and the browser smoke test passed.
+- Remaining Sprint 13 work: expanded browser scenarios, operational metrics/alerting and staging validation; an independent security review remains a separate launch gate.
 
 ## [Unreleased]
 
