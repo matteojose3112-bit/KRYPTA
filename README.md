@@ -177,6 +177,7 @@ All application routes are under `/api/v1`. Authenticated routes require `Author
 | GET | `/automations/runs` | List recent automation executions |
 | POST | `/automations/runs/{id}/retry` | Requeue a failed execution |
 | GET | `/automations/queue` | Inspect queued and dead-letter jobs (owner/admin) |
+| GET | `/automations/metrics` | View workspace queue depth, oldest pending job and active worker count (owner/admin) |
 | POST | `/automations/queue/{id}/retry` | Retry a dead-letter job (owner/admin) |
 | GET | `/integrations/gmail/status` | Read workspace Gmail connection status |
 | GET | `/integrations/gmail/connect` | Start Google OAuth authorization (owner/admin) |
