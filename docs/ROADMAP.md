@@ -152,7 +152,7 @@ A phase is complete only when its behavior, tests, documentation and operational
 - [x] Add structured logs, API/database/worker health checks, workspace queue metrics and backup/restore/deployment runbooks.
 - [ ] Configure platform-level metrics/alerting and complete a real backup/restore drill.
 - [ ] Configure a transactional email/SMTP provider and verify signup, email verification, password reset and delivery behavior.
-- [ ] Apply the reviewed Render staging Blueprint, configure SMTP and validate API, frontend, database migrations and worker health. The Blueprint is committed at `render.yaml` but has not been applied; no KRYPTA resources have been provisioned.
+- [ ] Apply the reviewed Render staging Blueprint, configure SMTP and validate API, frontend, database migrations and worker health. The Blueprint is committed at `render.yaml`, gates automatic deploys on passing CI, and has not been applied; no KRYPTA resources have been provisioned.
 - [ ] Publish user documentation and a clearly labelled demo workspace.
 
 ## Delivery rules
