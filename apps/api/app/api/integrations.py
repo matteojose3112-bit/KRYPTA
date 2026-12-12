@@ -1,6 +1,6 @@
 import uuid
-from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, Query
+from datetime import datetime, timedelta, timezone
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
 import jwt
 from pydantic import BaseModel, Field
@@ -16,6 +16,7 @@ from app.models.hubspot_connection import HubSpotConnection, IntegrationSyncRun
 from app.models.membership import Membership
 from app.models.user import User
 from app.services.job_queue import enqueue_job
+from app.services.rate_limit import enforce_rate_limit
 
 router = APIRouter(prefix="/integrations/hubspot", tags=["integrations"])
 
@@ -98,13 +99,15 @@ def callback(code: str | None = None, state: str | None = None, error: str | Non
 
 
 @router.post("/sync", response_model=SyncRunRead, status_code=202)
-def sync(user: User = Depends(get_current_user),
+def sync(request: Request, user: User = Depends(get_current_user),
          membership: Membership = Depends(require_roles("owner", "admin")),
          db: Session = Depends(get_db)):
     workspace_id = membership.workspace_id
     connection = db.scalar(select(HubSpotConnection).where(HubSpotConnection.workspace_id == workspace_id))
     if connection is None or connection.status != "connected":
         raise HTTPException(status_code=409, detail="Connect HubSpot before starting a sync")
+    ip = request.client.host if request.client else "unknown"
+    enforce_rate_limit(db, "hubspot-sync", f"{workspace_id}:{user.id}:{ip}", 6, timedelta(hours=1), 3600)
     active = db.scalar(select(IntegrationSyncRun).where(
         IntegrationSyncRun.workspace_id == workspace_id,
         IntegrationSyncRun.provider == "hubspot",
@@ -136,7 +139,7 @@ def sync(user: User = Depends(get_current_user),
 
 
 @router.post("/sync-runs/{run_id}/retry", response_model=SyncRunRead, status_code=202)
-def retry_sync(run_id: uuid.UUID,
+def retry_sync(run_id: uuid.UUID, request: Request,
                user: User = Depends(get_current_user),
                membership: Membership = Depends(require_roles("owner", "admin")),
                db: Session = Depends(get_db)):
@@ -158,6 +161,8 @@ def retry_sync(run_id: uuid.UUID,
         IntegrationSyncRun.status.in_({"queued", "running", "retrying"})))
     if active:
         raise HTTPException(status_code=409, detail="Another HubSpot sync is already active")
+    ip = request.client.host if request.client else "unknown"
+    enforce_rate_limit(db, "hubspot-sync-retry", f"{workspace_id}:{user.id}:{ip}", 6, __import__("datetime").timedelta(hours=1), 3600)
     run.status, run.error_message, run.completed_at = "queued", None, None
     try:
         enqueue_job(db, workspace_id, "hubspot.sync",
