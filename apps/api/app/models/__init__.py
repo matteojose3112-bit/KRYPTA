@@ -19,5 +19,6 @@ from app.models.quote import Quote, QuoteLineItem
 from app.models.ticket import Ticket, TicketComment
 from app.models.user import User
 from app.models.workspace import Workspace
+from app.models.worker_heartbeat import WorkerHeartbeat
 
-__all__ = ["Activity", "AuthAttempt", "AuthSession", "AuthToken", "Automation", "AutomationRun", "BackgroundJob", "Campaign", "Company", "Contact", "Deal", "HubSpotConnection", "HubSpotObjectMap", "IntegrationSyncRun", "GmailConnection", "GmailSend", "GmailTemplate", "Lead", "Membership", "PipelineStage", "Quote", "QuoteLineItem", "Ticket", "TicketComment", "User", "Workspace"]
+__all__ = ["Activity", "AuthAttempt", "AuthSession", "AuthToken", "Automation", "AutomationRun", "BackgroundJob", "Campaign", "Company", "Contact", "Deal", "HubSpotConnection", "HubSpotObjectMap", "IntegrationSyncRun", "GmailConnection", "GmailSend", "GmailTemplate", "Lead", "Membership", "PipelineStage", "Quote", "QuoteLineItem", "Ticket", "TicketComment", "User", "Workspace", "WorkerHeartbeat"]
