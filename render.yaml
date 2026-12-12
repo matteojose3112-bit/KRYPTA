@@ -15,7 +15,7 @@ services:
     buildCommand: npm install --prefix apps/web && npm run build --prefix apps/web && pip install -r apps/api/requirements.txt
     startCommand: cd apps/api && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/v1/health
-    autoDeployTrigger: commit
+    autoDeployTrigger: checksPass
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.8"
@@ -42,7 +42,7 @@ services:
     rootDir: apps/api
     buildCommand: pip install -r requirements.txt
     startCommand: python -m app.worker
-    autoDeployTrigger: commit
+    autoDeployTrigger: checksPass
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.8"
