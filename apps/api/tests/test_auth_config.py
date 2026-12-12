@@ -34,3 +34,13 @@ def test_production_configuration_rejects_plaintext_smtp():
 def test_production_configuration_rejects_http_origins():
     with pytest.raises(ValidationError):
         production_settings(cors_origins="http://app.example.test")
+
+
+def test_render_postgres_urls_use_psycopg_driver():
+    settings = Settings(database_url="postgresql://user:password@db.example.test:5432/krypta")
+    assert settings.database_url.startswith("postgresql+psycopg://")
+
+
+def test_legacy_postgres_urls_use_psycopg_driver():
+    settings = Settings(database_url="postgres://user:password@db.example.test:5432/krypta")
+    assert settings.database_url.startswith("postgresql+psycopg://")
