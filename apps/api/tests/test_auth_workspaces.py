@@ -27,6 +27,7 @@ def test_membership_roles_and_viewer_permissions(client):
     viewer_headers = {"Authorization": f"Bearer {switched.json()['access_token']}",
                       "X-Workspace-ID": workspace_id}
     assert client.get("/api/v1/leads", headers=viewer_headers).status_code == 200
+    assert client.get("/api/v1/automations/metrics", headers=viewer_headers).status_code == 403
     assert client.post("/api/v1/leads", headers=viewer_headers, json={
         "first_name": "Read", "last_name": "Only", "email": "readonly@example.com"
     }).status_code == 403
