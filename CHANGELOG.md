@@ -24,7 +24,9 @@ All notable changes to KRYPTA are documented here. The format follows Keep a Cha
 - Added structured JSON logging for API requests and the background worker; request IDs are validated, echoed in responses and exposed to browser clients through CORS.
 - Added regression tests for generated, accepted and rejected request IDs and browser header visibility.
 - Verified GitHub Actions run #373: 100 API tests passed; Alembic migrations and React production build passed.
-- Remaining Sprint 13 work: endpoint rate limits, authorization/tenant-isolation review, browser end-to-end coverage, operational health checks and backup/restore runbooks.
+- Added a database-backed API readiness endpoint (`/api/v1/ready`) that returns 503 when the database probe fails; retained `/api/v1/health` as a process liveness check.
+- Added readiness success and database-failure regression tests.
+- Remaining Sprint 13 work: authorization/tenant-isolation review, broader endpoint throttling review, browser end-to-end coverage, worker heartbeat/metrics and backup/restore runbooks.
 
 ## [Unreleased]
 
